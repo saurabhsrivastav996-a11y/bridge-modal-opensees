@@ -11,7 +11,7 @@ from benchmark.modal import (
     relative_frequency_errors,
     validate_reference_modes,
 )
-from benchmark.model import ModelConfig, create_grillage, solve_modal, support_node_ids
+from benchmark.model import HSSSection, ModelConfig, create_bridge_mesh, solve_modal, support_node_ids
 
 try:
     importlib.import_module("openseespy.opensees")
@@ -22,44 +22,56 @@ else:
 
 
 class ModelInvariantTests(unittest.TestCase):
-    def test_grillage_has_symmetric_three_girder_topology(self):
-        config = ModelConfig(length_m=48.0, width_m=4.0, bays=8)
-        nodes, elements = create_grillage(config)
-        self.assertEqual(len(nodes), 3 * (config.bays + 1))
-        self.assertEqual(len(elements), 3 * config.bays + 2 * (config.bays + 1))
-        for station in range(config.bays + 1):
-            node_slice = nodes[station * 3 : station * 3 + 3]
-            self.assertEqual([node[2] for node in node_slice], [0.0, 2.0, 4.0])
-            self.assertEqual(node_slice[0][1], node_slice[2][1])
-        self.assertEqual(support_node_ids(config), (1, 2, 3, 13, 14, 15, 25, 26, 27))
+    def test_truss_shell_mesh_has_two_spans_and_nine_bays_per_span(self):
+        config = ModelConfig()
+        nodes, beams, shells = create_bridge_mesh(config)
+        self.assertEqual(config.total_bays, 18)
+        self.assertEqual(config.bay_length_m, 2.44)
+        self.assertEqual((len(nodes), len(beams), len(shells)), (95, 184, 36))
+        self.assertEqual(sum(kind == "diagonal" for _, _, _, kind in beams), 36)
+        self.assertEqual(sum(kind == "transverse" for _, _, _, kind in beams), 38)
+        self.assertEqual(support_node_ids(config), (1, 3, 28, 30, 55, 57))
+        shell_node_ids = {node_id for _, *element_nodes in shells for node_id in element_nodes}
+        self.assertEqual(len(shell_node_ids), 57)
+        for station in range(config.total_bays + 1):
+            deck_row = nodes[station * 3 : station * 3 + 3]
+            self.assertEqual([node[2] for node in deck_row], [0.0, 1.85, 3.7])
+        self.assertEqual(nodes[57][3], config.truss_height_m)
+
+    def test_hss_properties_use_effective_wall_assumption(self):
+        section = HSSSection(0.2, 0.3, 0.01)
+        section.validate()
+        self.assertAlmostEqual(section.effective_wall_m, 0.0093)
+        self.assertAlmostEqual(section.area_m2, 0.2 * 0.3 - (0.2 - 0.0186) * (0.3 - 0.0186))
+        self.assertGreater(section.iy_m4, 0)
+        self.assertGreater(section.iz_m4, 0)
+        self.assertGreater(section.j_m4, 0)
+        with self.assertRaises(ValueError):
+            HSSSection(0.01, 0.01, 0.01).validate()
 
     def test_invalid_span_and_bay_count_are_rejected(self):
         with self.assertRaises(ValueError):
-            create_grillage(ModelConfig(length_m=0.0))
+            create_bridge_mesh(ModelConfig(span_length_m=0.0))
         with self.assertRaises(ValueError):
-            create_grillage(ModelConfig(bays=1))
+            create_bridge_mesh(ModelConfig(bays_per_span=0))
         with self.assertRaises(ValueError):
-            create_grillage(ModelConfig(deck_mass_kg_m=float("nan")))
+            create_bridge_mesh(ModelConfig(deck_thickness_m=float("nan")))
         with self.assertRaises(ValueError):
-            create_grillage(ModelConfig(bays=3))
+            create_bridge_mesh(ModelConfig(spans=1))
 
     @unittest.skipUnless(OPENSEES_AVAILABLE and sys.version_info[:2] == (3, 12), "validated Windows OpenSeesPy runtime unavailable")
     def test_solver_returns_positive_sorted_modes_and_conserved_lumped_mass(self):
-        config = ModelConfig(length_m=44.0, width_m=3.7, bays=4, eigenmodes=4)
+        config = ModelConfig(eigenmodes=4)
         result = solve_modal(config)
         frequencies = result["frequencies_hz"]
         self.assertEqual(len(frequencies), 4)
         self.assertTrue(all(math.isfinite(value) and value > 0 for value in frequencies))
         self.assertEqual(frequencies, sorted(frequencies))
-        expected_mass = (
-            3 * config.steel_density_kg_m3 * config.girder_area_m2 * config.length_m
-            + config.deck_mass_kg_m * config.length_m
-            + (config.bays + 1)
-            * config.steel_density_kg_m3
-            * config.crossbeam_area_m2
-            * config.width_m
+        self.assertEqual(len(result["shell_elements"]), 36)
+        self.assertAlmostEqual(
+            result["total_mass_kg"],
+            result["steel_mass_kg"] + result["deck_mass_kg"],
         )
-        self.assertAlmostEqual(sum(result["mass_by_node_kg"].values()), expected_mass)
 
 
 class ModalMetricTests(unittest.TestCase):

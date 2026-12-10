@@ -2,23 +2,28 @@
 
 ## What this benchmark provides
 
-The repository contains a small, reproducible three-dimensional OpenSeesPy elastic grillage, modal extraction, frequency-sensitivity sweep, frequency-only bounded modulus calibration, and real-valued modal assurance criterion (MAC) utilities. It is intended as a teaching and workflow scaffold for bridge modal analysis, not a safety assessment.
+This repository contains a reproducible 3D OpenSeesPy model with two HSS side trusses, transverse HSS framing, and a ShellMITC4 deck. The default mesh is 18 longitudinal bays, with nine bays in each of two 21.96 m spans, and two shell elements across the deck width per bay. It produces modal frequencies and node shapes, a 3D model view, a six-panel 3D mode-shape figure, a modulus-sensitivity sweep, a source-frequency comparison, and a bounded global-modulus fit.
+
+The HSS area and second moments of area are computed from the configured rectangular hollow dimensions. The effective wall is 0.93 times nominal thickness; corner radii are ignored and the torsion constant uses a thin-wall closed-section approximation. The model uses a 0.15 m elastic deck shell. These section and deck values are configurable demonstration assumptions, not as-built bridge data.
 
 ## Evidence boundary
 
-The archived published paper by Moser and Moaveni was extracted and inspected. It reports a 44 m overall length, 3.7 m width, and two-span continuous steel-frame bridge (pp. 4–5), and six mean identified frequencies in Table 1 (p. 12); the values and the Jan–Apr 2010 monitoring period are recorded in the source-attributed CSV. The model's three-line grillage, equal-span mesh, material/section properties, deck mass, and support restraint details remain analyst-selected demonstration assumptions—not bridge as-built data.
+Moser and Moaveni (2011) report an approximately 44 m overall length, 3.7 m width, and two-span continuous steel-frame bridge (pp. 4–5), plus six mean identified frequencies in Table 1 (p. 12). The model's two equal 21.96 m spans total 43.92 m, consistent with the paper's rounded overall length. The 1.6 m truss depth, Warren-style web layout, HSS dimensions, deck thickness/material, and support restraints are explicit modeling assumptions; the cited paper does not provide an as-built HSS schedule.
 
-The checked-in project can compare and calibrate model frequencies against the cited mean targets. It does not claim the simplified model is validated: a frequency fit can conceal compensating stiffness/mass errors. Provide measured mode shapes on matching coordinates to evaluate experimental MAC; the paper's figures do not provide ordinates for the model grid.
+Frequency comparison and scalar calibration use the published frequency means. Frequency fit alone does not validate the structure and may hide compensating mass and stiffness errors. The model is a teaching benchmark, not an as-built reconstruction or safety model.
 
-With the checked-in defaults, the OpenSeesPy model's first six uncalibrated frequencies are 3.95, 5.41, 6.17, 7.39, 8.50, and 9.63 Hz. A bounded global-modulus fit selects a multiplier of 1.532 and leaves about 11.5% RMS relative frequency error; modes 5 and 6 remain about 20.2% and 13.0% low. This mismatch is visible in the generated comparison and calibration outputs and is evidence that this reduced grillage is only a benchmark scaffold, not validation.
+With the checked-in defaults, the first six model frequencies are approximately 5.06, 6.18, 7.03, 8.11, 9.38, and 9.81 Hz. The bounded global-modulus fit selects a scale of about 1.161 and leaves approximately 15.8% RMS relative frequency error; modes 5 and 6 remain about 23% low. These results are a diagnostic of the assumed model, not validation.
+
+The paper provides mode-shape plots, not coordinate-aligned numerical ordinates at this mesh's nodes. Experimental MAC is therefore unavailable. The project keeps MAC helpers and an optional measured-shape input path, but it does not infer a MAC matrix from plotted images or frequency-only data.
 
 ## Intended value
 
-- A transparent, editable starting point for OpenSeesPy modal studies.
-- Physics-oriented invariant tests for geometry and MAC/calibration utilities.
-- Reproducible scripts that save modal tables and plots when run in an installed environment.
-- An explicit trail from published geometry/modal research to assumptions that still require primary-source verification.
+- An editable bridge-modeling workflow using line members for trusses/transverse framing and ShellMITC4 for the deck.
+- Programmatic HSS section properties with an explicit effective-wall assumption.
+- Focused invariant tests for mesh topology, section calculation, modal metrics, and solver behavior.
+- A one-command reproduction runner that generates the model summary, plots, sensitivity analysis, frequency comparison, and bounded calibration output.
+- A traceable separation between published dimensions/frequencies and assumed structural details.
 
 ## Limitations
 
-The grillage is not a reconstruction of the bridge's documented as-built finite-element model. It omits detailed cross-section layout, composite action, joints, damping, temperature-dependent properties, and measured boundary conditions. The source-frequency data average records across changing environmental conditions; frequency-only calibration is illustrative and cannot establish as-built properties.
+This is a linear elastic idealization. It omits actual HSS schedule verification, corner radii, joints and connection eccentricities, composite action, detailed bearing properties, temperature-dependent behavior, damping, and measured boundary conditions. Published frequencies are means over a changing environmental range, not a single-condition target. No experimental mode shapes are available for MAC. Computed frequencies and their fit to published means must not be interpreted as validation.

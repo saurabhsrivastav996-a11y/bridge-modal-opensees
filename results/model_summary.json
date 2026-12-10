@@ -1,37 +1,82 @@
 {
-  "model": "3D two-span elastic grillage; equivalent sections and supports are assumptions",
-  "geometry_source": "Moser & Moaveni (2011), pp. 4-5: 44 m overall length, 3.7 m width, two-span continuous steel frame",
+  "model": "3D two-side-truss framing with transverse elastic beams and a ShellMITC4 deck",
+  "geometry_source": "Moser & Moaveni (2011), pp. 4-5: approximately 44 m overall length, 3.7 m width, two-span continuous steel frame",
   "modal_reference_source": "Moser & Moaveni (2011), Table 1, p. 12",
-  "configuration": {
-    "length_m": 44.0,
+  "source_backed_geometry": {
+    "overall_length_m": 44.0,
     "width_m": 3.7,
-    "bays": 20,
-    "youngs_modulus_pa": 200000000000.0,
-    "steel_density_kg_m3": 7850.0,
-    "girder_area_m2": 0.12,
-    "girder_iy_m4": 0.012,
-    "girder_iz_m4": 0.004,
-    "girder_j_m4": 0.001,
-    "crossbeam_area_m2": 0.06,
-    "crossbeam_iy_m4": 0.0018,
-    "crossbeam_iz_m4": 0.0007,
-    "crossbeam_j_m4": 0.0003,
-    "deck_mass_kg_m": 1250.0,
-    "eigenmodes": 8,
-    "elastic_modulus_scale": 1.0
+    "span_count": 2
   },
-  "node_count": 63,
-  "element_count": 102,
-  "total_lumped_mass_kg": 215940.7,
-  "frequencies_hz": [
-    3.946874791476992,
-    5.413463709676686,
-    6.165640197519495,
-    7.39421072830285,
-    8.49538509728068,
-    9.63150850289818,
-    15.784143834542883,
-    17.62383959678009
+  "modeling_assumptions": [
+    "21.96 m equal spans and 9 bays per span (43.92 m total, rounded consistently with the published 44 m overall length)",
+    "1.6 m side-truss depth, Warren-style diagonals, HSS member sizes, bearing restraints, and material properties",
+    "0.15 m elastic concrete deck represented by ShellMITC4 elements; deck composite action is not modeled",
+    "HSS flat-wall properties use 0.93 times nominal wall thickness; corner radii are ignored and torsional J uses a thin-wall closed-section approximation"
   ],
-  "reference_frequency_comparison_included": false
+  "configuration": {
+    "span_length_m": 21.96,
+    "spans": 2,
+    "bays_per_span": 9,
+    "total_bays": 18,
+    "bay_length_m": 2.44,
+    "width_m": 3.7,
+    "truss_height_m": 1.6,
+    "steel_youngs_modulus_pa": 200000000000.0,
+    "steel_density_kg_m3": 7850.0,
+    "deck_youngs_modulus_pa": 30000000000.0,
+    "deck_density_kg_m3": 2400.0,
+    "deck_thickness_m": 0.15,
+    "elastic_modulus_scale": 1.0,
+    "eigenmodes": 8
+  },
+  "hss_properties": {
+    "top_and_bottom_chords": {
+      "width_m": 0.1524,
+      "height_m": 0.254,
+      "nominal_wall_m": 0.009525,
+      "effective_wall_m": 0.008858250000000002,
+      "area_m2": 0.00688611122775,
+      "iy_m4": 6.005721671131468e-05,
+      "iz_m4": 2.6816090402025267e-05,
+      "j_m4_thin_wall_approximation": 5.6438161928950965e-05
+    },
+    "webs_and_diagonals": {
+      "width_m": 0.1016,
+      "height_m": 0.1016,
+      "nominal_wall_m": 0.00635,
+      "effective_wall_m": 0.0059055,
+      "area_m2": 0.0022604954790000006,
+      "iy_m4": 3.4631967177360873e-06,
+      "iz_m4": 3.4631967177360873e-06,
+      "j_m4_thin_wall_approximation": 5.1750864210639895e-06
+    },
+    "transverse_beams": {
+      "width_m": 0.2032,
+      "height_m": 0.1016,
+      "nominal_wall_m": 0.00635,
+      "effective_wall_m": 0.0059055,
+      "area_m2": 0.0034604930789999995,
+      "iy_m4": 6.213909908398705e-06,
+      "iz_m4": 1.858111527813849e-05,
+      "j_m4_thin_wall_approximation": 1.4369420909713273e-05
+    }
+  },
+  "hss_wall_thickness_assumption": "effective wall = 0.93 * nominal wall",
+  "node_count": 95,
+  "beam_element_count": 184,
+  "shellmitc4_element_count": 36,
+  "steel_mass_kg": 14349.07516590835,
+  "deck_mass_kg": 58501.44,
+  "total_mass_kg": 72850.51516590835,
+  "frequencies_hz": [
+    5.062069542515578,
+    6.178754612898863,
+    7.027143326561514,
+    8.106231137398199,
+    9.383222442834434,
+    9.807954016161005,
+    10.611898485542316,
+    10.963122683042258
+  ],
+  "measured_mode_shape_mac": "Not computed: source paper does not provide coordinate-aligned numerical ordinates."
 }

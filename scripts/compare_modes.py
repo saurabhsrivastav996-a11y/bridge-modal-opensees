@@ -85,7 +85,7 @@ def main() -> None:
         raise RuntimeError("Matplotlib is required to generate comparison figures.") from exc
     modes = [row[0] for row in comparison_rows]
     fig, axes = plt.subplots(1, 2, figsize=(10, 4))
-    axes[0].plot(modes, [row[1] for row in comparison_rows], marker="o", label="Measured")
+    axes[0].plot(modes, [row[1] for row in comparison_rows], marker="o", label="Published reference")
     axes[0].plot(modes, [row[2] for row in comparison_rows], marker="s", label="Model")
     axes[0].set(xlabel="Same-index mode", ylabel="Frequency (Hz)", title="Modal frequencies")
     axes[0].legend()
