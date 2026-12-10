@@ -1,29 +1,27 @@
 # Value brief
 
-## What this benchmark provides
+## Who benefits?
 
-This repository contains a reproducible 3D OpenSeesPy model with two HSS side trusses, transverse HSS framing, and a ShellMITC4 deck. The default mesh is 18 longitudinal bays, with nine bays in each of two 21.96 m spans, and two shell elements across the deck width per bay. It produces modal frequencies and node shapes, a 3D model view, a six-panel 3D mode-shape figure, a modulus-sensitivity sweep, a source-frequency comparison, and a bounded global-modulus fit.
+Municipal bridge engineers and public-works teams responsible for pedestrian bridges and urban overpasses can use this model as a transparent example of how structural assumptions affect vibration predictions.
 
-The HSS area and second moments of area are computed from the configured rectangular hollow dimensions. The effective wall is 0.93 times nominal thickness; corner radii are ignored and the torsion constant uses a thin-wall closed-section approximation. The model uses a 0.15 m elastic deck shell. These section and deck values are configurable demonstration assumptions, not as-built bridge data.
+## Which decision could it support?
 
-## Evidence boundary
+It demonstrates how a baseline analytical model can help decide which bridges merit closer investigation or instrumented monitoring. It is not a screening tool ready for operational decisions: the geometry, sections, supports, and environmental effects must be validated for each real bridge.
 
-Moser and Moaveni (2011) report an approximately 44 m overall length, 3.7 m width, and two-span continuous steel-frame bridge (pp. 4–5), plus six mean identified frequencies in Table 1 (p. 12). The model's two equal 21.96 m spans total 43.92 m, consistent with the paper's rounded overall length. The 1.6 m truss depth, Warren-style web layout, HSS dimensions, deck thickness/material, and support restraints are explicit modeling assumptions; the cited paper does not provide an as-built HSS schedule.
+## What is the cost and operational trade-off?
 
-Frequency comparison and scalar calibration use the published frequency means. Frequency fit alone does not validate the structure and may hide compensating mass and stiffness errors. The model is a teaching benchmark, not an as-built reconstruction or safety model.
+Modeling and periodic remote vibration measurements may cost less and disrupt traffic less than lane closures, scaffolding, or permanent wired sensors. This benchmark only demonstrates the workflow; it does not establish a cost saving or replace inspections and load ratings.
 
-With the checked-in defaults, the first six model frequencies are approximately 5.06, 6.18, 7.03, 8.11, 9.38, and 9.81 Hz. The bounded global-modulus fit selects a scale of about 1.161 and leaves approximately 15.8% RMS relative frequency error; modes 5 and 6 remain about 23% low. These results are a diagnostic of the assumed model, not validation.
+## What remains unknown?
 
-The paper provides mode-shape plots, not coordinate-aligned numerical ordinates at this mesh's nodes. Experimental MAC is therefore unavailable. The project keeps MAC helpers and an optional measured-shape input path, but it does not infer a MAC matrix from plotted images or frequency-only data.
+Weather alone can shift a footbridge's natural frequencies by several percent; the cited Dowling Hall study reports shifts in the approximate 4–8% range across its monitored temperature range. A raw frequency change cannot therefore be treated as evidence of damage without temperature context and a validated baseline.
 
-## Intended value
+## What the model actually contains
 
-- An editable bridge-modeling workflow using line members for trusses/transverse framing and ShellMITC4 for the deck.
-- Programmatic HSS section properties with an explicit effective-wall assumption.
-- Focused invariant tests for mesh topology, section calculation, modal metrics, and solver behavior.
-- A one-command reproduction runner that generates the model summary, plots, sensitivity analysis, frequency comparison, and bounded calibration output.
-- A traceable separation between published dimensions/frequencies and assumed structural details.
+The default mesh uses two 21.96 m side-truss spans with nine 2.44 m bays each, a 1.63 m truss height, 3.70 m truss center spacing, and a 3.90 m deck width. It uses task-specified HSS 10×6 chord sizes, HSS 8×6 webs/support verticals, HSS 10×4 transverse stringers, and W10×60 pier-line beams. HSS properties are calculated using effective wall `0.93t`; the concrete shell is 64 mm thick and offset 70 mm above the frame centerline. The 38 mm cellular steel deck and attachments use a separate equivalent surface mass of 50 kg/m²; this is an explicit assumption because their weights were not supplied.
 
-## Limitations
+Moser and Moaveni (2011) provide the approximately 44 m overall geometry, two-span bridge description, and six published mean frequencies used by the reproduction scripts. Detailed member sizes and the 3.90 m overall deck width are task-provided model inputs, not independently verified as-built data.
 
-This is a linear elastic idealization. It omits actual HSS schedule verification, corner radii, joints and connection eccentricities, composite action, detailed bearing properties, temperature-dependent behavior, damping, and measured boundary conditions. Published frequencies are means over a changing environmental range, not a single-condition target. No experimental mode shapes are available for MAC. Computed frequencies and their fit to published means must not be interpreted as validation.
+The scripts generate the model summary, modal tables, 3D geometry with support and virtual shape-sampling markers, six-panel mode plots, source-frequency comparison with illustrative environmental envelopes, modulus sensitivity data/figure, and a bounded global-modulus fit. The 38 displayed virtual samples are not physical sensor locations. The model is linear elastic and idealizes bearings; it omits pier flexibility, nonlinear behavior, and measured mode shapes. Experimental MAC is unavailable without coordinate-aligned measured ordinates. A frequency match is not validation.
+
+With the specified baseline defaults, the first six model frequencies are about 6.07, 6.70, 8.09, 9.06, 13.07, and 13.57 Hz. The bounded scalar modulus fit selects approximately 0.825 and leaves about 9.9% RMS relative frequency error. This residual documents a model-to-reference gap; it is not evidence that the fitted stiffness is an as-built property.

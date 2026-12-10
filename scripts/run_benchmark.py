@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from benchmark.model import ModelConfig, solve_modal
+from benchmark.model import ModelConfig, solve_modal, support_node_ids, virtual_sensor_node_ids
 
 
 def _matplotlib():
@@ -61,10 +61,13 @@ def _draw_shell_deck(axis, result, displacements=None, scale=0.0, colors="#9ecae
 def _draw_beams(axis, result, displacements=None, scale=0.0, by_kind=False):
     coordinates = {node_id: (x, y, z) for node_id, x, y, z in result["nodes"]}
     palette = {
-        "chord": "#a23b3b",
+        "top_chord": "#a23b3b",
+        "bottom_chord": "#753333",
         "web": "#374b5c",
+        "support_vertical": "#182f42",
         "diagonal": "#526d82",
-        "transverse": "#d18b36",
+        "transverse_hss": "#d18b36",
+        "transverse_w10x60": "#8f6c2f",
     }
     for _, i_node, j_node, kind in result["beam_elements"]:
         line = []
@@ -84,6 +87,33 @@ def _draw_beams(axis, result, displacements=None, scale=0.0, by_kind=False):
         )
 
 
+def _draw_reference_markers(axis, result):
+    coordinates = {node_id: (x, y, z) for node_id, x, y, z in result["nodes"]}
+    support_points = [coordinates[node_id] for node_id in support_node_ids(result["config"])]
+    virtual_points = [coordinates[node_id] for node_id in virtual_sensor_node_ids(result["config"])]
+    axis.scatter(
+        [point[0] for point in support_points],
+        [point[1] for point in support_points],
+        [point[2] for point in support_points],
+        marker="^",
+        s=34,
+        color="#111827",
+        label="Idealized support nodes",
+        depthshade=False,
+    )
+    axis.scatter(
+        [point[0] for point in virtual_points],
+        [point[1] for point in virtual_points],
+        [point[2] for point in virtual_points],
+        marker="o",
+        s=11,
+        color="#ef476f",
+        label="Virtual shape-sampling nodes",
+        depthshade=False,
+    )
+    axis.legend(loc="upper left", fontsize=8)
+
+
 def _style_3d_axis(axis, config, coordinates=None):
     axis.set_xlabel("Longitudinal X (m)")
     axis.set_ylabel("Transverse Y (m)")
@@ -92,7 +122,7 @@ def _style_3d_axis(axis, config, coordinates=None):
         coordinates = [
             (x, y, z)
             for x in (0.0, config.total_length_m)
-            for y in (0.0, config.width_m)
+            for y in (0.0, config.deck_overall_width_m)
             for z in (0.0, config.truss_height_m)
         ]
     spans = [
@@ -126,39 +156,71 @@ def write_artifacts(result: dict, output: Path) -> None:
                 writer.writerow((mode_number, node_id, *coordinates[node_id], *components))
 
     summary = {
-        "model": "3D two-side-truss framing with transverse elastic beams and a ShellMITC4 deck",
+        "model": "3D side-truss frame with transverse HSS/W beams and an offset ShellMITC4 concrete deck",
         "geometry_source": "Moser & Moaveni (2011), pp. 4-5: approximately 44 m overall length, 3.7 m width, two-span continuous steel frame",
         "modal_reference_source": "Moser & Moaveni (2011), Table 1, p. 12",
-        "source_backed_geometry": {"overall_length_m": 44.0, "width_m": 3.7, "span_count": 2},
+        "published_reference_geometry": {"overall_length_m": 44.0, "reported_width_m": 3.7, "span_count": 2},
+        "task_specified_geometry": {
+            "span_length_m": config.span_length_m,
+            "spans": config.spans,
+            "total_length_m": config.total_length_m,
+            "truss_center_spacing_m": config.truss_center_spacing_m,
+            "deck_overall_width_m": config.deck_overall_width_m,
+            "side_frame_height_m": config.truss_height_m,
+            "bays_per_span": config.bays_per_span,
+        },
         "modeling_assumptions": [
-            "21.96 m equal spans and 9 bays per span (43.92 m total, rounded consistently with the published 44 m overall length)",
-            "1.6 m side-truss depth, Warren-style diagonals, HSS member sizes, bearing restraints, and material properties",
-            "0.15 m elastic concrete deck represented by ShellMITC4 elements; deck composite action is not modeled",
-            "HSS flat-wall properties use 0.93 times nominal wall thickness; corner radii are ignored and torsional J uses a thin-wall closed-section approximation",
+            "AISC flat-wall thickness is modeled as 0.93 times HSS nominal thickness; corner radii are ignored and HSS torsional J uses the specified thin-wall closed-section formula",
+            "W10x60 area and inertias use ASTM A6 tabulated properties; its torsional J is computed from idealized flange/web rectangles",
+            "The 38 mm cellular steel deck is not modeled as a structural shell; steel deck, glycol pipes, and other attachments are represented by a separate 50 kg/m2 equivalent mass",
+            "The 64 mm concrete shell centroid is offset 70 mm above the bottom-chord/stringer centerline using rigid beam links; no nonlinear or partial-composite connector behavior is modeled",
+            "Support bases are represented by ideal translation restraints; pier flexibility is not included in this baseline",
         ],
+        "task_specified_sections": {
+            "top_chord": "HSS 10x6x3/8",
+            "bottom_chord": "HSS 10x6x5/16",
+            "transverse_stringers": "HSS 10x4x5/16",
+            "pier_line_stringers": "W10x60",
+            "regular_webs": "HSS 8x6x5/16",
+            "support_verticals": "HSS 8x6x1/2",
+        },
         "configuration": {
             "span_length_m": config.span_length_m,
             "spans": config.spans,
             "bays_per_span": config.bays_per_span,
             "total_bays": config.total_bays,
             "bay_length_m": config.bay_length_m,
-            "width_m": config.width_m,
+            "truss_center_spacing_m": config.truss_center_spacing_m,
+            "deck_overall_width_m": config.deck_overall_width_m,
             "truss_height_m": config.truss_height_m,
             "steel_youngs_modulus_pa": config.steel_youngs_modulus_pa,
             "steel_density_kg_m3": config.steel_density_kg_m3,
             "deck_youngs_modulus_pa": config.deck_youngs_modulus_pa,
             "deck_density_kg_m3": config.deck_density_kg_m3,
             "deck_thickness_m": config.deck_thickness_m,
+            "cellular_deck_depth_m": config.cellular_deck_depth_m,
+            "cellular_deck_and_attachment_mass_kg_m2": config.cellular_deck_and_attachment_mass_kg_m2,
+            "deck_centroid_elevation_m": config.deck_centroid_elevation_m,
             "elastic_modulus_scale": config.elastic_modulus_scale,
             "eigenmodes": config.eigenmodes,
         },
-        "hss_properties": result["sections"],
+        "section_properties": result["sections"],
+        "section_local_axes": {
+            "longitudinal_chords": "local z vertical, local y transverse",
+            "verticals_and_diagonals": "local y in the side-truss plane, local z transverse",
+            "transverse_beams": "local z vertical, local y longitudinal",
+            "w10x60": "major-axis inertia is Iy for vertical bending of transverse beams",
+        },
         "hss_wall_thickness_assumption": "effective wall = 0.93 * nominal wall",
         "node_count": len(result["nodes"]),
         "beam_element_count": len(result["beam_elements"]),
         "shellmitc4_element_count": len(result["shell_elements"]),
+        "rigid_offset_link_count": len(result["rigid_links"]),
+        "virtual_shape_sample_count": len(result["virtual_sensor_node_ids"]),
+        "virtual_shape_sample_note": "38 shell nodes on the two truss lines; illustrative coordinates, not physical sensor locations",
         "steel_mass_kg": result["steel_mass_kg"],
-        "deck_mass_kg": result["deck_mass_kg"],
+        "concrete_deck_mass_kg": result["concrete_deck_mass_kg"],
+        "cellular_deck_and_attachment_mass_kg": result["cellular_deck_and_attachment_mass_kg"],
         "total_mass_kg": result["total_mass_kg"],
         "frequencies_hz": result["frequencies_hz"],
         "measured_mode_shape_mac": "Not computed: source paper does not provide coordinate-aligned numerical ordinates.",
@@ -175,6 +237,7 @@ def write_artifacts(result: dict, output: Path) -> None:
     axis = fig.add_subplot(111, projection="3d")
     _draw_shell_deck(axis, result)
     _draw_beams(axis, result, by_kind=True)
+    _draw_reference_markers(axis, result)
     _style_3d_axis(axis, config, [(x, y, z) for _, x, y, z in result["nodes"]])
     axis.set_title("Dowling Hall benchmark: 3D trusses, transverse framing, and shell deck")
     fig.tight_layout()
@@ -225,11 +288,13 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=Path("results"))
     parser.add_argument("--modes", type=int, default=8)
     parser.add_argument("--span-length-m", type=float, default=21.96)
-    parser.add_argument("--width-m", type=float, default=3.7)
+    parser.add_argument("--truss-spacing-m", type=float, default=3.7)
+    parser.add_argument("--deck-width-m", type=float, default=3.9)
     args = parser.parse_args()
     config = ModelConfig(
         span_length_m=args.span_length_m,
-        width_m=args.width_m,
+        truss_center_spacing_m=args.truss_spacing_m,
+        deck_overall_width_m=args.deck_width_m,
         eigenmodes=args.modes,
     )
     result = solve_modal(config)

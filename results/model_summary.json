@@ -1,82 +1,145 @@
 {
-  "model": "3D two-side-truss framing with transverse elastic beams and a ShellMITC4 deck",
+  "model": "3D side-truss frame with transverse HSS/W beams and an offset ShellMITC4 concrete deck",
   "geometry_source": "Moser & Moaveni (2011), pp. 4-5: approximately 44 m overall length, 3.7 m width, two-span continuous steel frame",
   "modal_reference_source": "Moser & Moaveni (2011), Table 1, p. 12",
-  "source_backed_geometry": {
+  "published_reference_geometry": {
     "overall_length_m": 44.0,
-    "width_m": 3.7,
+    "reported_width_m": 3.7,
     "span_count": 2
   },
+  "task_specified_geometry": {
+    "span_length_m": 21.96,
+    "spans": 2,
+    "total_length_m": 43.92,
+    "truss_center_spacing_m": 3.7,
+    "deck_overall_width_m": 3.9,
+    "side_frame_height_m": 1.63,
+    "bays_per_span": 9
+  },
   "modeling_assumptions": [
-    "21.96 m equal spans and 9 bays per span (43.92 m total, rounded consistently with the published 44 m overall length)",
-    "1.6 m side-truss depth, Warren-style diagonals, HSS member sizes, bearing restraints, and material properties",
-    "0.15 m elastic concrete deck represented by ShellMITC4 elements; deck composite action is not modeled",
-    "HSS flat-wall properties use 0.93 times nominal wall thickness; corner radii are ignored and torsional J uses a thin-wall closed-section approximation"
+    "AISC flat-wall thickness is modeled as 0.93 times HSS nominal thickness; corner radii are ignored and HSS torsional J uses the specified thin-wall closed-section formula",
+    "W10x60 area and inertias use ASTM A6 tabulated properties; its torsional J is computed from idealized flange/web rectangles",
+    "The 38 mm cellular steel deck is not modeled as a structural shell; steel deck, glycol pipes, and other attachments are represented by a separate 50 kg/m2 equivalent mass",
+    "The 64 mm concrete shell centroid is offset 70 mm above the bottom-chord/stringer centerline using rigid beam links; no nonlinear or partial-composite connector behavior is modeled",
+    "Support bases are represented by ideal translation restraints; pier flexibility is not included in this baseline"
   ],
+  "task_specified_sections": {
+    "top_chord": "HSS 10x6x3/8",
+    "bottom_chord": "HSS 10x6x5/16",
+    "transverse_stringers": "HSS 10x4x5/16",
+    "pier_line_stringers": "W10x60",
+    "regular_webs": "HSS 8x6x5/16",
+    "support_verticals": "HSS 8x6x1/2"
+  },
   "configuration": {
     "span_length_m": 21.96,
     "spans": 2,
     "bays_per_span": 9,
     "total_bays": 18,
     "bay_length_m": 2.44,
-    "width_m": 3.7,
-    "truss_height_m": 1.6,
+    "truss_center_spacing_m": 3.7,
+    "deck_overall_width_m": 3.9,
+    "truss_height_m": 1.63,
     "steel_youngs_modulus_pa": 200000000000.0,
     "steel_density_kg_m3": 7850.0,
-    "deck_youngs_modulus_pa": 30000000000.0,
+    "deck_youngs_modulus_pa": 27500000000.0,
     "deck_density_kg_m3": 2400.0,
-    "deck_thickness_m": 0.15,
+    "deck_thickness_m": 0.064,
+    "cellular_deck_depth_m": 0.038,
+    "cellular_deck_and_attachment_mass_kg_m2": 50.0,
+    "deck_centroid_elevation_m": 0.07,
     "elastic_modulus_scale": 1.0,
     "eigenmodes": 8
   },
-  "hss_properties": {
-    "top_and_bottom_chords": {
-      "width_m": 0.1524,
+  "section_properties": {
+    "top_chord_hss_10x6x3/8": {
+      "width_m": 0.15239999999999998,
       "height_m": 0.254,
-      "nominal_wall_m": 0.009525,
-      "effective_wall_m": 0.008858250000000002,
+      "nominal_wall_m": 0.009524999999999999,
+      "effective_wall_m": 0.00885825,
       "area_m2": 0.00688611122775,
-      "iy_m4": 6.005721671131468e-05,
-      "iz_m4": 2.6816090402025267e-05,
-      "j_m4_thin_wall_approximation": 5.6438161928950965e-05
+      "iy_m4": 6.005721671131466e-05,
+      "iz_m4": 2.6816090402025257e-05,
+      "j_m4_thin_wall_approximation": 5.6438161928950924e-05
     },
-    "webs_and_diagonals": {
-      "width_m": 0.1016,
-      "height_m": 0.1016,
-      "nominal_wall_m": 0.00635,
-      "effective_wall_m": 0.0059055,
-      "area_m2": 0.0022604954790000006,
-      "iy_m4": 3.4631967177360873e-06,
-      "iz_m4": 3.4631967177360873e-06,
-      "j_m4_thin_wall_approximation": 5.1750864210639895e-06
+    "bottom_chord_hss_10x6x5/16": {
+      "width_m": 0.15239999999999998,
+      "height_m": 0.254,
+      "nominal_wall_m": 0.0079375,
+      "effective_wall_m": 0.007381875,
+      "area_m2": 0.005782019685937501,
+      "iy_m4": 5.10676642777078e-05,
+      "iz_m4": 2.294070395322535e-05,
+      "j_m4_thin_wall_approximation": 4.821790683314985e-05
     },
-    "transverse_beams": {
+    "webs_and_diagonals_hss_8x6x5/16": {
       "width_m": 0.2032,
-      "height_m": 0.1016,
-      "nominal_wall_m": 0.00635,
-      "effective_wall_m": 0.0059055,
-      "area_m2": 0.0034604930789999995,
-      "iy_m4": 6.213909908398705e-06,
-      "iz_m4": 1.858111527813849e-05,
-      "j_m4_thin_wall_approximation": 1.4369420909713273e-05
+      "height_m": 0.15239999999999998,
+      "nominal_wall_m": 0.0079375,
+      "effective_wall_m": 0.007381875,
+      "area_m2": 0.005032021185937496,
+      "iy_m4": 1.899413298300418e-05,
+      "iz_m4": 2.981115435692597e-05,
+      "j_m4_thin_wall_approximation": 3.493021437406894e-05
+    },
+    "support_verticals_hss_8x6x1/2": {
+      "width_m": 0.2032,
+      "height_m": 0.15239999999999998,
+      "nominal_wall_m": 0.0127,
+      "effective_wall_m": 0.011811,
+      "area_m2": 0.007841984316,
+      "iy_m4": 2.7978050764880562e-05,
+      "iz_m4": 4.440829472112693e-05,
+      "j_m4_thin_wall_approximation": 5.1516220237059044e-05
+    },
+    "transverse_hss_10x4x5/16": {
+      "width_m": 0.1016,
+      "height_m": 0.254,
+      "nominal_wall_m": 0.0079375,
+      "effective_wall_m": 0.007381875,
+      "area_m2": 0.005032021185937503,
+      "iy_m4": 3.966043766632778e-05,
+      "iz_m4": 9.144849673602396e-06,
+      "j_m4_thin_wall_approximation": 2.3386746154402753e-05
+    },
+    "transverse_w10x60_at_pier_lines": {
+      "designation": "W10x60",
+      "depth_m": 0.259588,
+      "flange_width_m": 0.256032,
+      "web_thickness_m": 0.010667999999999999,
+      "flange_thickness_m": 0.017272,
+      "area_m2": 0.011354816,
+      "iy_m4_strong_axis_transverse_beam": 0.00014193491612959997,
+      "iz_m4_weak_axis_transverse_beam": 4.828284536959999e-05,
+      "j_m4_sharp_corner_approximation": 9.705641094072534e-07
     }
   },
+  "section_local_axes": {
+    "longitudinal_chords": "local z vertical, local y transverse",
+    "verticals_and_diagonals": "local y in the side-truss plane, local z transverse",
+    "transverse_beams": "local z vertical, local y longitudinal",
+    "w10x60": "major-axis inertia is Iy for vertical bending of transverse beams"
+  },
   "hss_wall_thickness_assumption": "effective wall = 0.93 * nominal wall",
-  "node_count": 95,
+  "node_count": 190,
   "beam_element_count": 184,
-  "shellmitc4_element_count": 36,
-  "steel_mass_kg": 14349.07516590835,
-  "deck_mass_kg": 58501.44,
-  "total_mass_kg": 72850.51516590835,
+  "shellmitc4_element_count": 72,
+  "rigid_offset_link_count": 57,
+  "virtual_shape_sample_count": 38,
+  "virtual_shape_sample_note": "38 shell nodes on the two truss lines; illustrative coordinates, not physical sensor locations",
+  "steel_mass_kg": 18722.154771892478,
+  "concrete_deck_mass_kg": 26309.836800000005,
+  "cellular_deck_and_attachment_mass_kg": 8564.400000000001,
+  "total_mass_kg": 53596.39157189248,
   "frequencies_hz": [
-    5.062069542515578,
-    6.178754612898863,
-    7.027143326561514,
-    8.106231137398199,
-    9.383222442834434,
-    9.807954016161005,
-    10.611898485542316,
-    10.963122683042258
+    6.070291774873668,
+    6.701601142194228,
+    8.087240061241959,
+    9.06077179717668,
+    13.066948397826938,
+    13.565844611945714,
+    13.665425595931108,
+    14.184554784090404
   ],
   "measured_mode_shape_mac": "Not computed: source paper does not provide coordinate-aligned numerical ordinates."
 }

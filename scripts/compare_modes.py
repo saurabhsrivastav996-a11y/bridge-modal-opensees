@@ -41,17 +41,17 @@ def main() -> None:
                     raise ValueError(f"Duplicate node {node_id} in measured mode {mode_number}.")
                 mode_shape[node_id] = float(row["uz"])
 
-        model_node_ids = set(result["mode_shapes"][0])
-        node_order = sorted(model_node_ids)
+        virtual_node_ids = set(result["virtual_sensor_node_ids"])
+        node_order = sorted(virtual_node_ids)
         if set(reference_shapes) != set(range(1, len(references) + 1)):
             raise ValueError("Measured shape data must include every reference mode exactly once.")
         reference_vectors = []
         for mode_number in range(1, len(references) + 1):
             ref_shape = reference_shapes[mode_number]
-            if set(ref_shape) != model_node_ids:
+            if set(ref_shape) != virtual_node_ids:
                 raise ValueError(
-                    f"Reference mode {mode_number} node IDs do not match model nodes; "
-                    "interpolate/align measured shapes before computing MAC."
+                    f"Reference mode {mode_number} node IDs do not match the virtual sensor set; "
+                    "interpolate/align measured shapes to both deck-side lines at every model station."
                 )
             reference_vectors.append(tuple(ref_shape[node_id] for node_id in node_order))
         model_vectors = [
@@ -84,8 +84,25 @@ def main() -> None:
     except ImportError as exc:
         raise RuntimeError("Matplotlib is required to generate comparison figures.") from exc
     modes = [row[0] for row in comparison_rows]
+    reference_values = [row[1] for row in comparison_rows]
     fig, axes = plt.subplots(1, 2, figsize=(10, 4))
-    axes[0].plot(modes, [row[1] for row in comparison_rows], marker="o", label="Published reference")
+    axes[0].fill_between(
+        modes,
+        [frequency * 0.92 for frequency in reference_values],
+        [frequency * 1.08 for frequency in reference_values],
+        color="#f4a261",
+        alpha=0.16,
+        label="±8% temperature envelope (task-specified)",
+    )
+    axes[0].fill_between(
+        modes,
+        [frequency * 0.96 for frequency in reference_values],
+        [frequency * 1.04 for frequency in reference_values],
+        color="#e76f51",
+        alpha=0.20,
+        label="±4% temperature envelope (task-specified)",
+    )
+    axes[0].plot(modes, reference_values, marker="o", label="Published reference")
     axes[0].plot(modes, [row[2] for row in comparison_rows], marker="s", label="Model")
     axes[0].set(xlabel="Same-index mode", ylabel="Frequency (Hz)", title="Modal frequencies")
     axes[0].legend()

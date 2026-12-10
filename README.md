@@ -1,32 +1,37 @@
 # Dowling Hall Footbridge modal benchmark
 
-A reproducible **3D OpenSeesPy teaching benchmark** for bridge modal analysis. The model now represents two side trusses, transverse framing, and a ShellMITC4 deck. Published geometry and modal-frequency data are distinguished from the structural details assumed for this analytical model. It is not a reconstruction of an as-built finite-element model or a validated safety model.
+A reproducible 3D OpenSeesPy benchmark of a two-span steel-truss pedestrian bridge with a concrete shell deck. This is a linear-elastic modal teaching model: it is not an as-built finite-element model, a bridge load rating, or a safety assessment.
 
-## Model architecture and evidence
+## Geometry and evidence
 
-Moser and Moaveni (2011) report an approximately 44 m overall length, 3.7 m width, and two-span continuous steel-frame bridge (pp. 4–5). Table 1, p. 12, reports six mean identified frequencies, transcribed with provenance in [`data/reference_frequencies.csv`](data/reference_frequencies.csv). Those are source-backed inputs.
+Moser and Moaveni (2011) report an approximately 44 m overall length, 3.7 m bridge width, and two-span continuous steel-frame form (pp. 4–5). Table 1, p. 12, reports six mean identified frequencies, transcribed in [`data/reference_frequencies.csv`](data/reference_frequencies.csv). Those are the published source inputs.
 
-The discrete model has **two 21.96 m spans, nine bays per span (18 bays total)**, giving 43.92 m overall length, consistent with the paper's rounded 44 m. Bay spacing is 2.44 m. Other model details are assumptions because the cited paper does not provide an as-built section schedule or coordinate-aligned mode-shape ordinates:
+The task-specified analytical layout is 43.92 m overall (two 21.96 m spans, nine 2.44 m bays per span), 3.70 m truss center-to-center spacing, 3.90 m overall deck width, and 1.63 m side-frame height. These detailed dimensions and member sizes are task-supplied model inputs; their use here does not independently verify as-built drawings. The deck extends 0.10 m outside each side-truss centerline.
 
-- Two side trusses with top/bottom HSS chords, verticals, and alternating diagonals; a 1.6 m truss depth is assumed.
-- Transverse HSS beams at all 19 deck stations, each represented by two beam elements from the edges to the deck centerline.
-- A 0.15 m elastic concrete deck discretized as 36 ShellMITC4 quadrilaterals (two across the width per bay); composite action is not modeled.
-- Simply supported bearing translations in the transverse and vertical directions at both abutments and the center pier, with one longitudinal anchor; rotations remain free.
-- Steel and concrete elastic properties and all section dimensions below are teaching assumptions, not as-built bridge properties.
+The frame uses separate top and bottom chords, Warren-style diagonals, support-line verticals, transverse stringers, and four ShellMITC4 strips across each bay. The 64 mm concrete slab is modeled as an elastic shell with its centroid 70 mm above the bottom-chord/stringer centerline. Rigid beam links connect the shell grid to the framing grid at 57 locations. The 38 mm cellular steel deck is not modeled as a structural shell; an explicit 50 kg/m² equivalent surface mass represents the deck pan, glycol pipes, and other attachments. That mass is a provisional assumption because separate product/attachment weights were not provided. The 3D geometry plot marks the idealized support nodes and 38 virtual shape-sampling nodes along the two truss lines; those points are not claimed to be physical sensor locations.
 
-HSS dimensions are supplied in `benchmark/model.py` as configurable defaults and section area/inertias are computed programmatically from the rectangular hollow-section geometry. Effective flat-wall thickness is **0.93 times nominal thickness**. Corner radii are ignored; the closed-section torsion constant uses a thin-wall approximation.
+### Sections and local axes
 
-| Member group | Assumed outer width × height × nominal wall |
-|---|---:|
-| Top and bottom chords | 152.4 × 254.0 × 9.525 mm |
-| Verticals and diagonals | 101.6 × 101.6 × 6.35 mm |
-| Transverse beams | 203.2 × 101.6 × 6.35 mm |
+| Member | Model section | Orientation in the local section axes |
+|---|---|---|
+| Top chord | HSS 10×6×3/8 | 6 in local width transverse; 10 in depth vertical |
+| Bottom chord | HSS 10×6×5/16 | 6 in local width transverse; 10 in depth vertical |
+| Regular verticals and diagonals | HSS 8×6×5/16 | 8 in dimension in the side-truss plane; 6 in transverse |
+| Verticals at the three support lines | HSS 8×6×1/2 | 8 in dimension in the side-truss plane; 6 in transverse |
+| Transverse stringers at regular stations | HSS 10×4×5/16 | 4 in longitudinal width; 10 in vertical depth |
+| Transverse beams at center and east pier lines | W10×60 | Major-axis inertia assigned to local `Iy` for vertical bending |
 
-The deck defaults are 30 GPa elastic modulus, 0.20 Poisson ratio, and 2400 kg/m³ density. Steel defaults are 200 GPa, 0.30, and 7850 kg/m³. These material values and the member sizes are unverified assumptions. The generated `results/model_summary.json` records the discretization, HSS properties, wall assumption, model masses, element counts, and computed frequencies.
+Rectangular-HSS area and second moments are computed from outer dimensions and effective flat-wall thickness, with **effective wall thickness = 0.93 × nominal thickness**. Corner radii are ignored. Torsional `J` uses the requested thin-wall closed-section formula:
+
+`J = 2 t (B - t)^2 (D - t)^2 / (B + D - 2t)`
+
+For the transverse W10×60 beams, the model uses ASTM A6 tabulated `A = 17.6 in²`, `Ix = 341 in⁴`, and `Iy = 116 in⁴`; its torsion constant is calculated from idealized flange/web rectangles. The beam local axes are defined per member orientation, using a reference vector perpendicular to each member. The exact transformation vectors and effective properties are in [`benchmark/model.py`](benchmark/model.py) and [`results/model_summary.json`](results/model_summary.json).
+
+Steel defaults follow the task input (ASTM A992 elastic modulus 200 GPa, density 7850 kg/m³, Poisson ratio 0.30). Concrete uses 27.5 GPa—the midpoint of the task's 25–30 GPa range—Poisson ratio 0.20, and density 2400 kg/m³. The supports use ideal translation constraints: vertical and transverse motion are restrained at west, center, and east support lines; one west bearing also restrains longitudinal motion. Pier heights (3.8 m center and 11.4 m east) and flexible pier/bearing stiffness are not included in this baseline.
 
 ## Setup and reproduction
 
-Use 64-bit CPython 3.12 with OpenSeesPy 3.8.0.0 on Windows. The available Windows native wheel imports `python312.dll`; Python 3.11 and 3.14 are not the validated runtimes. From the repository root:
+Use 64-bit CPython 3.12 with OpenSeesPy 3.8.0.0 on Windows. The available Windows native wheel imports `python312.dll`; Python 3.11 and 3.14 are not validated. From the repository root:
 
 ```powershell
 py -3.12 -m venv .venv
@@ -36,9 +41,9 @@ python -m unittest discover -s tests -v
 python scripts/reproduce.py
 ```
 
-The reproduction runner creates the model summary, modal tables, 3D geometry figure, six-panel 3D mode-shape figure, model-frequency figure, modulus-sensitivity data/plot, published-frequency comparison data/plot, and bounded global-modulus calibration table in `results/`. The `run_benchmark.py`, `sensitivity.py`, `compare_modes.py`, and `calibrate.py` scripts can also be run separately. Outputs are generated by OpenSeesPy; the model frequencies are not presented as measured data.
+The reproduction runner creates model summary and modal tables, 3D geometry and six-panel 3D mode shapes, a published-frequency comparison, a modulus sensitivity sweep, and a bounded global-modulus fit in `results/`. Results are generated by OpenSeesPy; the model frequencies are not measured frequencies.
 
-![3D trusses, transverse framing, and ShellMITC4 deck](results/geometry_3d.png)
+![3D trusses, transverse framing, and shell deck](results/geometry_3d.png)
 
 ![Six-panel 3D mode shapes](results/mode_shapes_3d.png)
 
@@ -46,22 +51,23 @@ The reproduction runner creates the model summary, modal tables, 3D geometry fig
 
 ![Frequency sensitivity to modulus scale](results/sensitivity.png)
 
-## Frequency comparison, calibration, and MAC
+## Measurements, comparison, and limits
 
-The bundled targets are the six published means from Jan 5–Apr 25, 2010. The source reports -14 to 39 °C over this period; these targets combine varying environmental conditions and are not a single-temperature baseline. The bounded scalar modulus fit is illustrative only: frequency agreement cannot validate a simplified structure or disambiguate compensating stiffness and mass errors.
+The six bundled frequency targets are published means from Jan 5–Apr 25, 2010. The source reports -14 to 39 °C over that period, so these values combine environmental conditions and do not define a single-temperature baseline. The comparison plot overlays task-specified illustrative ±4% and ±8% frequency envelopes to show the stated environmental variability; these are not mode-specific confidence intervals. The bounded calibration is a one-parameter global-modulus demonstration, not a validated estimate of bridge properties.
 
-Experimental MAC is **not available from the published paper data** because it does not provide numerical mode-shape ordinates at this model's node coordinates. The MAC utilities remain available for measured vertical shape vectors aligned to the model's node IDs:
+The source paper provides mode-shape plots, not coordinate-aligned numerical ordinates at this mesh's nodes. Consequently experimental MAC is **not computed**. The comparison utility accepts optional measured vertical shape data only if it is mapped to the same node coordinates:
 
 ```powershell
 python scripts/compare_modes.py --reference-frequencies data/reference_frequencies.csv --reference-shapes path\to\measured_shapes.csv
 ```
 
-The optional CSV requires columns `mode,node_id,uz` and complete matching node sets. Interpolate sparse sensor measurements to the model coordinates using a documented method before computing MAC. Without that experimental input, the comparison reports frequency data only and explicitly leaves MAC blank.
+The optional CSV needs `mode,node_id,uz` for the 38 virtual sample IDs (both deck-side lines at each longitudinal station). Interpolate measured sensor data to those coordinates using a documented method before computing MAC. The checked-in comparison is frequency-only; no experimental MAC is claimed.
 
-## Sources and interpretation
+The current sensitivity sweep varies only the global modulus; it does not yet sweep nonstructural mass, bearing/pier stiffness, or composite-action factor. The baseline also omits gravity/reaction equilibrium analysis, mesh-convergence study, pier flexibility, thermal expansion/gradients, live pedestrian mass, nonlinear concrete/steel behavior, and gusset/bolt flexibility. Its frequency fit does not validate its assumptions. See [`docs/value-brief.md`](docs/value-brief.md) and [`docs/learning-note.md`](docs/learning-note.md).
 
-1. Peter Moser and Babak Moaveni, “Environmental effects on the identified natural frequencies of the Dowling Hall Footbridge,” *Mechanical Systems and Signal Processing*, 25(7), 2336–2357 (2011). [DOI: 10.1016/j.ymssp.2011.03.005](https://doi.org/10.1016/j.ymssp.2011.03.005). The [archived author PDF](https://web.archive.org/web/20110417160034id_/http://engineering.tufts.edu/cee/people/moaveni/publications/environmentalEffects.pdf) was inspected: pp. 4–5 report the overall dimensions and bridge form; Table 1, p. 12, reports the six mean frequencies.
-2. Iman Behmanesh and Babak Moaveni, “Probabilistic identification of simulated damage on the Dowling Hall footbridge through Bayesian finite element model updating,” *Structural Control and Health Monitoring*, 22(3), 463–483 (2015). [DOI: 10.1002/stc.1684](https://doi.org/10.1002/stc.1684). Its abstract provides context on deck segmentation and added concrete-block mass in that study, not source evidence for the HSS assumptions here.
-3. Peter Moser and Babak Moaveni, “Design and Deployment of a Continuous Monitoring System for the Dowling Hall Footbridge,” *Experimental Techniques*, 37, 15–26 (2013). [DOI: 10.1111/j.1747-1567.2011.00751.x](https://doi.org/10.1111/j.1747-1567.2011.00751.x).
+## References
 
-See [`docs/value-brief.md`](docs/value-brief.md) and [`docs/learning-note.md`](docs/learning-note.md) for interpretation and limitations. The source-backed dimensions and frequency targets do not validate the assumed truss geometry, HSS sections, deck, or supports.
+1. Peter Moser and Babak Moaveni, “Environmental effects on the identified natural frequencies of the Dowling Hall Footbridge,” *Mechanical Systems and Signal Processing*, 25(7), 2336–2357 (2011). [DOI: 10.1016/j.ymssp.2011.03.005](https://doi.org/10.1016/j.ymssp.2011.03.005). The [archived author PDF](https://web.archive.org/web/20110417160034id_/http://engineering.tufts.edu/cee/people/moaveni/publications/environmentalEffects.pdf) was inspected: pp. 4–5 report the overall geometry/bridge form; Table 1, p. 12, reports the six frequency means.
+2. ASTM A6 W-shape dimensions and section-property table: [Engineering ToolBox, American Wide Flange Steel Beams](https://www.engineeringtoolbox.com/american-wide-flange-steel-beams-d_1319.html), W10×60 row. The listed area and principal inertias are used for W10×60; its torsion constant is an idealized calculation.
+3. Iman Behmanesh and Babak Moaveni, “Probabilistic identification of simulated damage on the Dowling Hall footbridge through Bayesian finite element model updating,” *Structural Control and Health Monitoring*, 22(3), 463–483 (2015). [DOI: 10.1002/stc.1684](https://doi.org/10.1002/stc.1684).
+4. Peter Moser and Babak Moaveni, “Design and Deployment of a Continuous Monitoring System for the Dowling Hall Footbridge,” *Experimental Techniques*, 37, 15–26 (2013). [DOI: 10.1111/j.1747-1567.2011.00751.x](https://doi.org/10.1111/j.1747-1567.2011.00751.x).
