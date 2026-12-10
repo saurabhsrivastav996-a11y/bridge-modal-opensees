@@ -1,0 +1,37 @@
+{
+  "model": "3D two-span elastic grillage; equivalent sections and supports are assumptions",
+  "geometry_source": "Moser & Moaveni (2011), pp. 4-5: 44 m overall length, 3.7 m width, two-span continuous steel frame",
+  "modal_reference_source": "Moser & Moaveni (2011), Table 1, p. 12",
+  "configuration": {
+    "length_m": 44.0,
+    "width_m": 3.7,
+    "bays": 20,
+    "youngs_modulus_pa": 200000000000.0,
+    "steel_density_kg_m3": 7850.0,
+    "girder_area_m2": 0.12,
+    "girder_iy_m4": 0.012,
+    "girder_iz_m4": 0.004,
+    "girder_j_m4": 0.001,
+    "crossbeam_area_m2": 0.06,
+    "crossbeam_iy_m4": 0.0018,
+    "crossbeam_iz_m4": 0.0007,
+    "crossbeam_j_m4": 0.0003,
+    "deck_mass_kg_m": 1250.0,
+    "eigenmodes": 8,
+    "elastic_modulus_scale": 1.0
+  },
+  "node_count": 63,
+  "element_count": 102,
+  "total_lumped_mass_kg": 215940.7,
+  "frequencies_hz": [
+    3.946874791476992,
+    5.413463709676686,
+    6.165640197519495,
+    7.39421072830285,
+    8.49538509728068,
+    9.63150850289818,
+    15.784143834542883,
+    17.62383959678009
+  ],
+  "reference_frequency_comparison_included": false
+}

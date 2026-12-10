@@ -4,15 +4,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import isfinite, sqrt
+import sys
 from typing import Dict, List, Tuple
 
 
 @dataclass(frozen=True)
 class ModelConfig:
-    """Analyst-selected geometry and section properties; see README assumptions."""
+    """Source-backed overall bridge envelope with an assumption-based grillage."""
 
-    span_m: float = 55.0
-    width_m: float = 3.6
+    length_m: float = 44.0
+    width_m: float = 3.7
     bays: int = 20
     youngs_modulus_pa: float = 200.0e9
     steel_density_kg_m3: float = 7850.0
@@ -30,7 +31,7 @@ class ModelConfig:
 
     def validate(self) -> None:
         positive = (
-            self.span_m,
+            self.length_m,
             self.width_m,
             self.youngs_modulus_pa,
             self.steel_density_kg_m3,
@@ -46,10 +47,10 @@ class ModelConfig:
         )
         if not all(isfinite(value) for value in positive):
             raise ValueError("Geometry, material, and section values must be finite.")
-        if self.span_m <= 0 or self.width_m <= 0:
-            raise ValueError("Span and width must be positive.")
-        if not isinstance(self.bays, int) or self.bays < 2:
-            raise ValueError("At least two longitudinal bays are required.")
+        if self.length_m <= 0 or self.width_m <= 0:
+            raise ValueError("Total bridge length and width must be positive.")
+        if not isinstance(self.bays, int) or self.bays < 2 or self.bays % 2:
+            raise ValueError("Two equal-span discretization requires an even bay count of at least two.")
         if any(value <= 0 for value in positive[2:]):
             raise ValueError("Material properties, section properties, and modulus scale must be positive.")
         if not isfinite(self.deck_mass_kg_m) or self.deck_mass_kg_m < 0:
@@ -67,7 +68,7 @@ def create_grillage(config: ModelConfig) -> Tuple[List[Tuple[int, float, float, 
     y_coords = (0.0, config.width_m / 2.0, config.width_m)
 
     for station in range(stations):
-        x = config.span_m * station / config.bays
+        x = config.length_m * station / config.bays
         for girder, y in enumerate(y_coords):
             node_id = 1 + station * 3 + girder
             nodes.append((node_id, x, y, 0.0))
@@ -88,9 +89,22 @@ def create_grillage(config: ModelConfig) -> Tuple[List[Tuple[int, float, float, 
     return nodes, elements
 
 
+def support_node_ids(config: ModelConfig) -> Tuple[int, ...]:
+    """Node IDs at the two abutments and the assumed central support line."""
+    config.validate()
+    support_stations = (0, config.bays // 2, config.bays)
+    return tuple(
+        1 + station * 3 + girder
+        for station in support_stations
+        for girder in range(3)
+    )
+
+
 def solve_modal(config: ModelConfig) -> Dict[str, object]:
     """Build and solve the OpenSeesPy eigenproblem, returning frequencies and shapes."""
     config.validate()
+    if sys.platform == "win32" and sys.version_info[:2] != (3, 12):
+        raise RuntimeError("The validated Windows OpenSeesPy wheel requires CPython 3.12.")
     try:
         import openseespy.opensees as ops
     except (ImportError, OSError, RuntimeError) as exc:
@@ -130,14 +144,11 @@ def solve_modal(config: ModelConfig) -> Dict[str, object]:
         section = girder if kind == "girder" else crossbeam
         ops.element("elasticBeamColumn", element_id, i_node, j_node, *section, 1 if kind == "girder" else 2)
 
-    last_station = config.bays
-    for girder_index in range(3):
-        left_support = 1 + girder_index
-        right_support = 1 + last_station * 3 + girder_index
-        ops.fix(left_support, 1, 1, 1, 0, 0, 0)
-        ops.fix(right_support, 0, 1, 1, 0, 0, 0)
+    for node_id in support_node_ids(config):
+        support_station = (node_id - 1) // 3
+        ops.fix(node_id, int(support_station == 0), 1, 1, 0, 0, 0)
 
-    bay_length = config.span_m / config.bays
+    bay_length = config.length_m / config.bays
     girder_line_mass = config.steel_density_kg_m3 * config.girder_area_m2
     crossbeam_line_mass = config.steel_density_kg_m3 * config.crossbeam_area_m2
     mass_by_node: Dict[int, float] = {}
@@ -154,7 +165,7 @@ def solve_modal(config: ModelConfig) -> Dict[str, object]:
             nodal_mass = mass_by_node[node_id]
             ops.mass(node_id, nodal_mass, nodal_mass, nodal_mass, 0.0, 0.0, 0.0)
 
-    eigenvalues = ops.eigen("-fullGenLapack", config.eigenmodes)
+    eigenvalues = ops.eigen(config.eigenmodes)
     if not eigenvalues or any(value <= 0 for value in eigenvalues):
         raise RuntimeError(f"OpenSees returned non-positive eigenvalues: {eigenvalues}")
     frequencies = [sqrt(value) / (2.0 * 3.141592653589793) for value in eigenvalues]

@@ -22,8 +22,8 @@ def read_reference(path: Path) -> tuple[float, ...]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fit a bounded Young's-modulus scale to measured modal frequencies.")
     parser.add_argument("--reference", type=Path, required=True, help="CSV columns: mode,frequency_hz")
-    parser.add_argument("--lower", type=float, default=0.5)
-    parser.add_argument("--upper", type=float, default=1.5)
+    parser.add_argument("--lower", type=float, default=0.1)
+    parser.add_argument("--upper", type=float, default=100.0)
     parser.add_argument("--output", type=Path, default=Path("results/calibration.csv"))
     args = parser.parse_args()
     references = read_reference(args.reference)

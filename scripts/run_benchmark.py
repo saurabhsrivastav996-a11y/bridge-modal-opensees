@@ -31,13 +31,15 @@ def write_artifacts(result: dict, output: Path) -> None:
         config = result["config"]
         json.dump(
             {
-                "model": "3D elastic grillage; analyst-selected geometry and sections",
+                "model": "3D two-span elastic grillage; equivalent sections and supports are assumptions",
+                "geometry_source": "Moser & Moaveni (2011), pp. 4-5: 44 m overall length, 3.7 m width, two-span continuous steel frame",
+                "modal_reference_source": "Moser & Moaveni (2011), Table 1, p. 12",
                 "configuration": config.__dict__,
                 "node_count": len(result["nodes"]),
                 "element_count": len(result["elements"]),
                 "total_lumped_mass_kg": sum(result["mass_by_node_kg"].values()),
                 "frequencies_hz": result["frequencies_hz"],
-                "empirical_reference_included": False,
+                "reference_frequency_comparison_included": False,
             },
             handle,
             indent=2,
@@ -78,14 +80,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run the assumption-explicit 3D bridge modal benchmark.")
     parser.add_argument("--output", type=Path, default=Path("results"))
     parser.add_argument("--modes", type=int, default=8)
-    parser.add_argument("--span-m", type=float, default=55.0)
-    parser.add_argument("--width-m", type=float, default=3.6)
+    parser.add_argument("--length-m", type=float, default=44.0)
+    parser.add_argument("--width-m", type=float, default=3.7)
     args = parser.parse_args()
-    config = ModelConfig(span_m=args.span_m, width_m=args.width_m, eigenmodes=args.modes)
+    config = ModelConfig(length_m=args.length_m, width_m=args.width_m, eigenmodes=args.modes)
     result = solve_modal(config)
     write_artifacts(result, args.output)
     print(f"Wrote {len(result['frequencies_hz'])} model modes and figures to {args.output}")
-    print("No experimentally measured modal reference was supplied; results are not validation.")
+    print(
+        "Model frequencies are uncalibrated. Published reference frequencies are in "
+        "data/reference_frequencies.csv; run scripts/compare_modes.py for comparison."
+    )
 
 
 if __name__ == "__main__":
