@@ -1,0 +1,95 @@
+{
+  "gravity_checks": {
+    "coarse": {
+      "mesh_refinement_factor": 1,
+      "dead_load_n": 525780.6013202653,
+      "vertical_support_reaction_n": 525780.6013203121,
+      "relative_equilibrium_error": 8.900853180378453e-14,
+      "max_vertical_deflection_m": 0.005018929318727026,
+      "span_to_deflection_ratio": 4375.435198511585
+    },
+    "base": {
+      "mesh_refinement_factor": 2,
+      "dead_load_n": 525780.6013202653,
+      "vertical_support_reaction_n": 525780.6013206084,
+      "relative_equilibrium_error": 6.525078189695349e-13,
+      "max_vertical_deflection_m": 0.005133924605153283,
+      "span_to_deflection_ratio": 4277.429391533564
+    },
+    "refined": {
+      "mesh_refinement_factor": 4,
+      "dead_load_n": 525780.6013202652,
+      "vertical_support_reaction_n": 525780.6013200686,
+      "relative_equilibrium_error": 3.7396868213082615e-13,
+      "max_vertical_deflection_m": 0.005176437448441036,
+      "span_to_deflection_ratio": 4242.29988650082
+    }
+  },
+  "mesh_levels": [
+    {
+      "label": "coarse",
+      "longitudinal_split_factor": 1
+    },
+    {
+      "label": "base",
+      "longitudinal_split_factor": 2
+    },
+    {
+      "label": "refined",
+      "longitudinal_split_factor": 4
+    }
+  ],
+  "mesh_method_limitations": "Chord beam and shell element lengths are split longitudinally by factors 1, 2, and 4. The 2.44 m truss-panel layout, diagonals, verticals, and transverse framing stations are retained; this is a member/deck element discretization check, not a physical redesign. The mesh factors subdivide each existing bay in the longitudinal direction only.",
+  "frequencies_hz": {
+    "coarse": [
+      6.070280559337273,
+      6.701591256649134,
+      8.087150020134171,
+      9.060690424067788,
+      13.06692013698488,
+      13.565842280794186
+    ],
+    "base": [
+      6.01606582808832,
+      6.577636900057071,
+      8.003551504197745,
+      8.878921558893818,
+      12.741878958824321,
+      13.344614871330869
+    ],
+    "refined": [
+      5.997701589554704,
+      6.546920947249149,
+      7.967332584835856,
+      8.833362757447466,
+      12.68004065682766,
+      13.280241215179304
+    ]
+  },
+  "relative_difference_vs_refined": {
+    "coarse": [
+      0.012101130524561082,
+      0.023624893388238134,
+      0.015038588388585954,
+      0.025735121817414428,
+      0.03051090218302267,
+      0.021505713713124458
+    ],
+    "base": [
+      0.0030618793315089657,
+      0.004691663921927657,
+      0.004545927884424432,
+      0.00515758298366516,
+      0.004876822059979999,
+      0.0048473258210088715
+    ],
+    "refined": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  }
+}

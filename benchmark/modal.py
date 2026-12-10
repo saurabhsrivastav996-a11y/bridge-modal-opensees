@@ -33,6 +33,39 @@ def modal_assurance_matrix(
     )
 
 
+def classify_modes(mode_shapes, virtual_node_ids) -> Tuple[dict, ...]:
+    """Classify FE modes from deck-side vertical motion and global lateral energy."""
+    if not virtual_node_ids or len(virtual_node_ids) % 2:
+        raise ValueError("Virtual sample nodes must contain left/right pairs.")
+    classifications = []
+    for mode_number, shape in enumerate(mode_shapes, 1):
+        left = [shape[node_id][2] for node_id in virtual_node_ids[::2]]
+        right = [shape[node_id][2] for node_id in virtual_node_ids[1::2]]
+        in_phase = sum((a + b) ** 2 for a, b in zip(left, right))
+        out_of_phase = sum((a - b) ** 2 for a, b in zip(left, right))
+        vertical_energy = in_phase + out_of_phase
+        lateral_energy = sum(shape[node_id][1] ** 2 for node_id in virtual_node_ids)
+        total_energy = vertical_energy + lateral_energy
+        if total_energy == 0:
+            raise ValueError(f"Mode {mode_number} has no sampled translational motion.")
+        if lateral_energy > vertical_energy:
+            label = "lateral"
+        elif out_of_phase > in_phase:
+            label = "torsional"
+        else:
+            label = "vertical bending"
+        classifications.append(
+            {
+                "mode": mode_number,
+                "classification": label,
+                "vertical_in_phase_energy_fraction": in_phase / total_energy,
+                "vertical_out_of_phase_energy_fraction": out_of_phase / total_energy,
+                "lateral_energy_fraction": lateral_energy / total_energy,
+            }
+        )
+    return tuple(classifications)
+
+
 def relative_frequency_errors(reference_hz: Sequence[float], candidate_hz: Sequence[float]) -> Tuple[float, ...]:
     if not reference_hz or len(reference_hz) != len(candidate_hz):
         raise ValueError("Reference and candidate frequencies must have equal non-zero length.")

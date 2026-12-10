@@ -21,7 +21,7 @@
     "W10x60 area and inertias use ASTM A6 tabulated properties; its torsional J is computed from idealized flange/web rectangles",
     "The 38 mm cellular steel deck is not modeled as a structural shell; steel deck, glycol pipes, and other attachments are represented by a separate 50 kg/m2 equivalent mass",
     "The 64 mm concrete shell centroid is offset 70 mm above the bottom-chord/stringer centerline using rigid beam links; no nonlinear or partial-composite connector behavior is modeled",
-    "Support bases are represented by ideal translation restraints; pier flexibility is not included in this baseline"
+    "Bearings use vertical elastic springs with the configured high baseline stiffness; transverse restraints and one west longitudinal restraint are idealized; pier member flexibility is not included"
   ],
   "task_specified_sections": {
     "top_chord": "HSS 10x6x3/8",
@@ -45,8 +45,11 @@
     "deck_youngs_modulus_pa": 27500000000.0,
     "deck_density_kg_m3": 2400.0,
     "deck_thickness_m": 0.064,
+    "deck_modulus_scale": 1.0,
     "cellular_deck_depth_m": 0.038,
     "cellular_deck_and_attachment_mass_kg_m2": 50.0,
+    "support_vertical_stiffness_n_m": 1000000000000.0,
+    "mesh_refinement": 1,
     "deck_centroid_elevation_m": 0.07,
     "elastic_modulus_scale": 1.0,
     "eigenmodes": 8
@@ -122,24 +125,91 @@
   },
   "hss_wall_thickness_assumption": "effective wall = 0.93 * nominal wall",
   "node_count": 190,
+  "support_spring_count": 6,
   "beam_element_count": 184,
   "shellmitc4_element_count": 72,
   "rigid_offset_link_count": 57,
   "virtual_shape_sample_count": 38,
   "virtual_shape_sample_note": "38 shell nodes on the two truss lines; illustrative coordinates, not physical sensor locations",
+  "mode_classifications": [
+    {
+      "mode": 1,
+      "classification": "vertical bending",
+      "vertical_in_phase_energy_fraction": 0.9604445169320914,
+      "vertical_out_of_phase_energy_fraction": 0.03611980431087195,
+      "lateral_energy_fraction": 0.0034356787570365066
+    },
+    {
+      "mode": 2,
+      "classification": "torsional",
+      "vertical_in_phase_energy_fraction": 0.03830216258645231,
+      "vertical_out_of_phase_energy_fraction": 0.907792269198647,
+      "lateral_energy_fraction": 0.05390556821490069
+    },
+    {
+      "mode": 3,
+      "classification": "vertical bending",
+      "vertical_in_phase_energy_fraction": 0.966751445003356,
+      "vertical_out_of_phase_energy_fraction": 0.03104923605868032,
+      "lateral_energy_fraction": 0.002199318937963657
+    },
+    {
+      "mode": 4,
+      "classification": "torsional",
+      "vertical_in_phase_energy_fraction": 0.026575107275947224,
+      "vertical_out_of_phase_energy_fraction": 0.9340802421049882,
+      "lateral_energy_fraction": 0.039344650619064586
+    },
+    {
+      "mode": 5,
+      "classification": "torsional",
+      "vertical_in_phase_energy_fraction": 0.08427680553991432,
+      "vertical_out_of_phase_energy_fraction": 0.7143439888511577,
+      "lateral_energy_fraction": 0.20137920560892794
+    },
+    {
+      "mode": 6,
+      "classification": "vertical bending",
+      "vertical_in_phase_energy_fraction": 0.9818397374965295,
+      "vertical_out_of_phase_energy_fraction": 0.016499122168302797,
+      "lateral_energy_fraction": 0.001661140335167696
+    },
+    {
+      "mode": 7,
+      "classification": "vertical bending",
+      "vertical_in_phase_energy_fraction": 0.8563326700491629,
+      "vertical_out_of_phase_energy_fraction": 0.1195807136883103,
+      "lateral_energy_fraction": 0.024086616262526717
+    },
+    {
+      "mode": 8,
+      "classification": "vertical bending",
+      "vertical_in_phase_energy_fraction": 0.809350203044918,
+      "vertical_out_of_phase_energy_fraction": 0.11580807651569931,
+      "lateral_energy_fraction": 0.07484172043938267
+    }
+  ],
   "steel_mass_kg": 18722.154771892478,
   "concrete_deck_mass_kg": 26309.836800000005,
   "cellular_deck_and_attachment_mass_kg": 8564.400000000001,
   "total_mass_kg": 53596.39157189248,
+  "gravity_check": {
+    "dead_load_n": 525780.6013202653,
+    "vertical_support_reaction_n": 525780.6013203121,
+    "relative_equilibrium_error": 8.900853180378453e-14,
+    "max_vertical_deflection_m": 0.005018929318727026,
+    "span_to_deflection_ratio": 4375.435198511585,
+    "acceptance_tolerance": 0.0001
+  },
   "frequencies_hz": [
-    6.070291774873668,
-    6.701601142194228,
-    8.087240061241959,
-    9.06077179717668,
-    13.066948397826938,
-    13.565844611945714,
-    13.665425595931108,
-    14.184554784090404
+    6.07028055933727,
+    6.701591256649124,
+    8.087150020134157,
+    9.060690424067763,
+    13.066920136984871,
+    13.565842280794191,
+    13.665421359430049,
+    14.184516416506144
   ],
   "measured_mode_shape_mac": "Not computed: source paper does not provide coordinate-aligned numerical ordinates."
 }

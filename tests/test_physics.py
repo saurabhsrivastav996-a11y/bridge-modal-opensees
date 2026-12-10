@@ -5,6 +5,7 @@ import unittest
 
 from benchmark.modal import (
     bounded_golden_section,
+    classify_modes,
     mean_squared_relative_error,
     modal_assurance,
     modal_assurance_matrix,
@@ -132,6 +133,35 @@ class ModelInvariantTests(unittest.TestCase):
             + result["concrete_deck_mass_kg"]
             + result["cellular_deck_and_attachment_mass_kg"],
         )
+        self.assertLess(result["equilibrium_relative_error"], 1.0e-4)
+        self.assertAlmostEqual(result["vertical_reaction_n"], result["dead_load_n"], delta=0.1)
+        self.assertGreater(result["span_to_deflection_ratio"], 400)
+        self.assertEqual(result["support_spring_count"], 6)
+
+    @unittest.skipUnless(OPENSEES_AVAILABLE and sys.version_info[:2] == (3, 12), "validated Windows OpenSeesPy runtime unavailable")
+    def test_longitudinal_mesh_refinement_converges_first_six_modes(self):
+        base = solve_modal(ModelConfig(eigenmodes=6, mesh_refinement=2))
+        refined = solve_modal(ModelConfig(eigenmodes=6, mesh_refinement=4))
+        self.assertEqual(len(base["virtual_sensor_node_ids"]), 38)
+        self.assertEqual(len(refined["virtual_sensor_node_ids"]), 38)
+        self.assertEqual(
+            sum(kind == "diagonal" for _, _, _, kind in base["beam_elements"]),
+            sum(kind == "diagonal" for _, _, _, kind in refined["beam_elements"]),
+        )
+        for base_frequency, refined_frequency in zip(base["frequencies_hz"], refined["frequencies_hz"]):
+            self.assertLess(abs(base_frequency - refined_frequency) / refined_frequency, 0.01)
+
+    @unittest.skipUnless(OPENSEES_AVAILABLE and sys.version_info[:2] == (3, 12), "validated Windows OpenSeesPy runtime unavailable")
+    def test_concrete_stiffness_mass_and_support_sensitivity_directions(self):
+        low_concrete = solve_modal(ModelConfig(eigenmodes=1, deck_modulus_scale=20.0 / 27.5))
+        high_concrete = solve_modal(ModelConfig(eigenmodes=1, deck_modulus_scale=35.0 / 27.5))
+        low_support = solve_modal(ModelConfig(eigenmodes=1, support_vertical_stiffness_n_m=1.0e8))
+        high_support = solve_modal(ModelConfig(eigenmodes=1, support_vertical_stiffness_n_m=1.0e12))
+        high_mass = solve_modal(ModelConfig(eigenmodes=1, cellular_deck_and_attachment_mass_kg_m2=350.0))
+        baseline = solve_modal(ModelConfig(eigenmodes=1))
+        self.assertGreater(high_concrete["frequencies_hz"][0], low_concrete["frequencies_hz"][0])
+        self.assertGreater(high_support["frequencies_hz"][0], low_support["frequencies_hz"][0])
+        self.assertLess(high_mass["frequencies_hz"][0], baseline["frequencies_hz"][0])
 
 
 class ModalMetricTests(unittest.TestCase):
@@ -141,6 +171,18 @@ class ModalMetricTests(unittest.TestCase):
         self.assertEqual(
             modal_assurance_matrix(((1.0, 0.0), (0.0, 1.0)), ((1.0, 0.0), (0.0, 1.0))),
             ((1.0, 0.0), (0.0, 1.0)),
+        )
+
+    def test_mode_classifier_uses_side_to_side_and_lateral_motion(self):
+        shapes = (
+            {1: (0, 0, 1, 0, 0, 0), 2: (0, 0, 1, 0, 0, 0)},
+            {1: (0, 0, 1, 0, 0, 0), 2: (0, 0, -1, 0, 0, 0)},
+            {1: (0, 1, 0, 0, 0, 0), 2: (0, 1, 0, 0, 0, 0)},
+        )
+        labels = classify_modes(shapes, (1, 2))
+        self.assertEqual(
+            tuple(item["classification"] for item in labels),
+            ("vertical bending", "torsional", "lateral"),
         )
 
     def test_frequency_metrics_validate_input(self):

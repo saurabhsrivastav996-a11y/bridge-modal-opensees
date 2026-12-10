@@ -1,0 +1,27 @@
+{
+  "parameters": {
+    "concrete_modulus_gpa": 34.95666864819607,
+    "equivalent_surface_mass_kg_m2": 157.17108588786624,
+    "vertical_support_stiffness_n_m": 969255304123.7255
+  },
+  "parameter_bounds": {
+    "concrete_modulus_gpa": [
+      20.0,
+      35.0
+    ],
+    "equivalent_surface_mass_kg_m2": [
+      0.0,
+      350.0
+    ],
+    "vertical_support_stiffness_n_m": [
+      100000000.0,
+      1000000000000.0
+    ]
+  },
+  "baseline_rms_relative_error": 0.14114317849186972,
+  "calibrated_rms_relative_error": 0.07806175608745884,
+  "optimizer_success": true,
+  "optimizer_message": "`gtol` termination condition is satisfied.",
+  "objective_evaluations": 21,
+  "mac_note": "FE baseline-to-calibrated MAC uses vertical displacement at the same 38 virtual deck-side nodes; this is not experimental MAC."
+}

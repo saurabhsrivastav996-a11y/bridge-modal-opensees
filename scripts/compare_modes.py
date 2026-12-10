@@ -19,6 +19,8 @@ def main() -> None:
         type=Path,
         help="Optional CSV columns: mode,node_id,uz; node IDs must map to model nodes",
     )
+    parser.add_argument("--calibration", type=Path, help="Calibration output CSV with baseline/calibrated frequencies")
+    parser.add_argument("--fe-mac", type=Path, help="Baseline-to-calibrated FE MAC CSV")
     parser.add_argument("--output", type=Path, default=Path("results/modal_comparison.csv"))
     args = parser.parse_args()
 
@@ -29,6 +31,13 @@ def main() -> None:
         ]
     references = validate_reference_modes(frequency_rows)
     result = solve_modal(ModelConfig(eigenmodes=len(references)))
+    calibrated_frequencies = None
+    if args.calibration:
+        with args.calibration.open(newline="", encoding="utf-8") as handle:
+            calibrated_rows = {int(row["mode"]): float(row["calibrated_hz"]) for row in csv.DictReader(handle)}
+        if set(calibrated_rows) != set(range(1, len(references) + 1)):
+            raise ValueError("Calibration results must include exactly one row for every reference mode.")
+        calibrated_frequencies = tuple(calibrated_rows[index] for index in range(1, len(references) + 1))
     mac_matrix = None
     if args.reference_shapes:
         reference_shapes = {}
@@ -59,6 +68,26 @@ def main() -> None:
             for shape in result["mode_shapes"]
         ]
         mac_matrix = modal_assurance_matrix(reference_vectors, model_vectors)
+    fe_mac_matrix = None
+    if args.fe_mac:
+        values = {}
+        with args.fe_mac.open(newline="", encoding="utf-8") as handle:
+            for row in csv.DictReader(handle):
+                key = (int(row["baseline_mode"]), int(row["calibrated_mode"]))
+                if key in values:
+                    raise ValueError(f"Duplicate FE MAC pair {key}.")
+                values[key] = float(row["mac"])
+        expected_pairs = {
+            (row, column)
+            for row in range(1, len(references) + 1)
+            for column in range(1, len(references) + 1)
+        }
+        if set(values) != expected_pairs:
+            raise ValueError("FE MAC data must contain the complete baseline/calibrated mode matrix.")
+        fe_mac_matrix = tuple(
+            tuple(values[(row, column)] for column in range(1, len(references) + 1))
+            for row in range(1, len(references) + 1)
+        )
     comparison_rows = [
         (mode_number, references[mode_number - 1], result["frequencies_hz"][mode_number - 1])
         for mode_number in range(1, len(references) + 1)
@@ -85,7 +114,7 @@ def main() -> None:
         raise RuntimeError("Matplotlib is required to generate comparison figures.") from exc
     modes = [row[0] for row in comparison_rows]
     reference_values = [row[1] for row in comparison_rows]
-    fig, axes = plt.subplots(1, 2, figsize=(10, 4))
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
     axes[0].fill_between(
         modes,
         [frequency * 0.92 for frequency in reference_values],
@@ -102,19 +131,35 @@ def main() -> None:
         alpha=0.20,
         label="±4% temperature envelope (task-specified)",
     )
-    axes[0].plot(modes, reference_values, marker="o", label="Published reference")
-    axes[0].plot(modes, [row[2] for row in comparison_rows], marker="s", label="Model")
-    axes[0].set(xlabel="Same-index mode", ylabel="Frequency (Hz)", title="Modal frequencies")
-    axes[0].legend()
-    if mac_matrix is None:
-        axes[1].text(0.5, 0.5, "Reference mode shapes not supplied", ha="center", va="center")
+    baseline_values = [row[2] for row in comparison_rows]
+    width = 0.24 if calibrated_frequencies is not None else 0.34
+    positions = list(range(len(modes)))
+    axes[0].bar([position - width for position in positions], reference_values, width, label="Published")
+    axes[0].bar(positions, baseline_values, width, label="Baseline FE")
+    if calibrated_frequencies is not None:
+        axes[0].bar([position + width for position in positions], calibrated_frequencies, width, label="Calibrated FE")
+    axes[0].set(
+        xlabel="Published mode index",
+        ylabel="Frequency (Hz)",
+        title="Published and model frequencies",
+        xticks=positions,
+        xticklabels=modes,
+    )
+    axes[0].legend(fontsize=8)
+    display_mac = mac_matrix if mac_matrix is not None else fe_mac_matrix
+    if display_mac is None:
+        axes[1].text(0.5, 0.5, "FE MAC not supplied", ha="center", va="center")
         axes[1].set_axis_off()
     else:
-        image = axes[1].imshow(mac_matrix, vmin=0.0, vmax=1.0, cmap="viridis", origin="lower", aspect="auto")
+        image = axes[1].imshow(display_mac, vmin=0.0, vmax=1.0, cmap="viridis", origin="lower", aspect="auto")
         axes[1].set(
-            xlabel="Model mode",
-            ylabel="Reference mode",
-            title="MAC matrix",
+            xlabel="Model mode" if mac_matrix is not None else "Calibrated FE mode",
+            ylabel="Reference mode" if mac_matrix is not None else "Baseline FE mode",
+            title=(
+                "Measured-to-model MAC"
+                if mac_matrix is not None
+                else "FE baseline-to-calibrated MAC"
+            ),
             xticks=range(len(references)),
             yticks=range(len(references)),
             xticklabels=range(1, len(references) + 1),

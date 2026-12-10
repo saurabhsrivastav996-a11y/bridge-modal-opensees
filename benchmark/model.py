@@ -9,6 +9,7 @@ from typing import Dict, List, Tuple
 
 
 INCH_TO_M = 0.0254
+GRAVITY_M_S2 = 9.81
 
 
 @dataclass(frozen=True)
@@ -140,6 +141,7 @@ class ModelConfig:
     deck_thickness_m: float = 0.064
     cellular_deck_depth_m: float = 0.038
     cellular_deck_and_attachment_mass_kg_m2: float = 50.0
+    support_vertical_stiffness_n_m: float = 1.0e12
     top_chord_hss: HSSSection = HSSSection(6 * INCH_TO_M, 10 * INCH_TO_M, 3 / 8 * INCH_TO_M)
     bottom_chord_hss: HSSSection = HSSSection(6 * INCH_TO_M, 10 * INCH_TO_M, 5 / 16 * INCH_TO_M)
     web_hss: HSSSection = HSSSection(8 * INCH_TO_M, 6 * INCH_TO_M, 5 / 16 * INCH_TO_M)
@@ -156,6 +158,8 @@ class ModelConfig:
     )
     eigenmodes: int = 8
     elastic_modulus_scale: float = 1.0
+    deck_modulus_scale: float = 1.0
+    mesh_refinement: int = 1
 
     @property
     def total_length_m(self) -> float:
@@ -164,6 +168,14 @@ class ModelConfig:
     @property
     def total_bays(self) -> int:
         return self.bays_per_span * self.spans
+
+    @property
+    def mesh_intervals(self) -> int:
+        return self.total_bays * self.mesh_refinement
+
+    @property
+    def mesh_station_count(self) -> int:
+        return self.mesh_intervals + 1
 
     @property
     def bay_length_m(self) -> float:
@@ -179,11 +191,11 @@ class ModelConfig:
 
     @property
     def support_stations(self) -> Tuple[int, ...]:
-        return (0, self.bays_per_span, self.total_bays)
+        return tuple(station * self.mesh_refinement for station in (0, self.bays_per_span, self.total_bays))
 
     @property
     def pier_stations(self) -> Tuple[int, ...]:
-        return (self.bays_per_span, self.total_bays)
+        return tuple(station * self.mesh_refinement for station in (self.bays_per_span, self.total_bays))
 
     def validate(self) -> None:
         positive = (
@@ -198,6 +210,8 @@ class ModelConfig:
             self.deck_thickness_m,
             self.cellular_deck_depth_m,
             self.elastic_modulus_scale,
+            self.deck_modulus_scale,
+            self.support_vertical_stiffness_n_m,
         )
         if not all(isfinite(value) and value > 0 for value in positive):
             raise ValueError("Geometry, material, and scale values must be finite and positive.")
@@ -207,6 +221,8 @@ class ModelConfig:
             raise ValueError("Poisson ratios must be between zero and 0.5.")
         if not isinstance(self.eigenmodes, int) or self.eigenmodes < 1:
             raise ValueError("Mode count must be a positive integer.")
+        if not isinstance(self.mesh_refinement, int) or self.mesh_refinement < 1:
+            raise ValueError("Mesh refinement must be a positive integer.")
         if not isfinite(self.cellular_deck_and_attachment_mass_kg_m2) or self.cellular_deck_and_attachment_mass_kg_m2 < 0:
             raise ValueError("Equivalent steel-deck and attachment mass must be finite and non-negative.")
         if self.deck_overall_width_m <= self.truss_center_spacing_m:
@@ -230,7 +246,7 @@ def create_bridge_mesh(
 ) -> Tuple[List[Node], List[BeamElement], List[ShellElement], List[RigidLink]]:
     """Create the offset shell deck, framing, and rigid beam-to-deck links."""
     config.validate()
-    stations = config.total_bays + 1
+    stations = config.mesh_station_count
     nodes: List[Node] = []
     beams: List[BeamElement] = []
     shells: List[ShellElement] = []
@@ -259,15 +275,15 @@ def create_bridge_mesh(
         config.deck_overall_width_m,
     )
     for station in range(stations):
-        x = config.bay_length_m * station
+        x = config.bay_length_m * station / config.mesh_refinement
         for transverse, y in enumerate(frame_y):
             nodes.append((frame_node(station, transverse), x, y, 0.0))
     for station in range(stations):
-        x = config.bay_length_m * station
+        x = config.bay_length_m * station / config.mesh_refinement
         for side, y in enumerate((0.0, config.truss_center_spacing_m)):
             nodes.append((top_node(station, side), x, y, config.truss_height_m))
     for station in range(stations):
-        x = config.bay_length_m * station
+        x = config.bay_length_m * station / config.mesh_refinement
         for transverse, y in enumerate(shell_y):
             nodes.append((shell_node(station, transverse), x, y, config.deck_centroid_elevation_m))
             if transverse in (1, 2, 3):
@@ -280,14 +296,18 @@ def create_bridge_mesh(
             beam_id += 1
             beams.append((beam_id, top_node(station, side), top_node(station + 1, side), "top_chord"))
             beam_id += 1
-            if station % 2 == 0:
-                diagonal_nodes = (frame_node(station, row), top_node(station + 1, side))
+    for bay in range(config.total_bays):
+        start = bay * config.mesh_refinement
+        end = (bay + 1) * config.mesh_refinement
+        for side, row in enumerate((0, 2)):
+            if bay % 2 == 0:
+                diagonal_nodes = (frame_node(start, row), top_node(end, side))
             else:
-                diagonal_nodes = (top_node(station, side), frame_node(station + 1, row))
+                diagonal_nodes = (top_node(start, side), frame_node(end, row))
             beams.append((beam_id, *diagonal_nodes, "diagonal"))
             beam_id += 1
 
-    for station in range(stations):
+    for station in range(0, stations, config.mesh_refinement):
         for side, row in enumerate((0, 2)):
             kind = "support_vertical" if station in config.support_stations else "web"
             beams.append((beam_id, frame_node(station, row), top_node(station, side), kind))
@@ -328,11 +348,11 @@ def support_node_ids(config: ModelConfig) -> Tuple[int, ...]:
 def virtual_sensor_node_ids(config: ModelConfig) -> Tuple[int, ...]:
     """Return shell nodes at both truss lines for optional shape comparison."""
     config.validate()
-    stations = config.total_bays + 1
+    stations = config.mesh_station_count
     shell_offset = 1 + stations * 5
     return tuple(
         shell_offset + station * 5 + transverse
-        for station in range(stations)
+        for station in range(0, stations, config.mesh_refinement)
         for transverse in (1, 3)
     )
 
@@ -359,7 +379,7 @@ def solve_modal(config: ModelConfig) -> Dict[str, object]:
 
     steel_e = config.steel_youngs_modulus_pa * config.elastic_modulus_scale
     steel_g = steel_e / (2 * (1 + config.steel_poisson_ratio))
-    deck_e = config.deck_youngs_modulus_pa * config.elastic_modulus_scale
+    deck_e = config.deck_youngs_modulus_pa * config.deck_modulus_scale
     ops.geomTransf("Linear", 1, 0.0, 0.0, 1.0)
     ops.geomTransf("Linear", 2, 0.0, 0.0, 1.0)
     ops.geomTransf("Linear", 3, 0.0, 1.0, 0.0)
@@ -420,8 +440,27 @@ def solve_modal(config: ModelConfig) -> Dict[str, object]:
     for retained_node, constrained_node in rigid_links:
         ops.rigidLink("beam", retained_node, constrained_node)
 
-    for node_id in support_node_ids(config):
-        ops.fix(node_id, int(node_id == 1), 1, 1, 0, 0, 0)
+    support_reaction_nodes = []
+    ground_node_id = max(node_id for node_id, _, _, _ in nodes) + 1
+    spring_element_id = max(element_id for element_id, *_ in beams) + len(shells) + 1
+    for spring_tag, node_id in enumerate(support_node_ids(config), 1):
+        ops.fix(node_id, int(node_id == 1), 1, 0, 0, 0, 0)
+        ops.node(ground_node_id, *node_coordinates[node_id])
+        ops.fix(ground_node_id, 1, 1, 1, 1, 1, 1)
+        ops.uniaxialMaterial("Elastic", spring_tag, config.support_vertical_stiffness_n_m)
+        ops.element(
+            "zeroLength",
+            spring_element_id,
+            node_id,
+            ground_node_id,
+            "-mat",
+            spring_tag,
+            "-dir",
+            3,
+        )
+        support_reaction_nodes.append(ground_node_id)
+        ground_node_id += 1
+        spring_element_id += 1
 
     shell_y = (
         0.0,
@@ -437,12 +476,12 @@ def solve_modal(config: ModelConfig) -> Dict[str, object]:
         (shell_y[4] - shell_y[2]) / 2,
         (shell_y[4] - shell_y[3]) / 2,
     )
-    for station in range(config.total_bays + 1):
-        x_tributary = config.bay_length_m * (
-            0.5 if station in (0, config.total_bays) else 1.0
+    for station in range(config.mesh_station_count):
+        x_tributary = config.bay_length_m / config.mesh_refinement * (
+            0.5 if station in (0, config.mesh_intervals) else 1.0
         )
         for transverse, y_tributary in enumerate(y_tributaries):
-            node_id = 1 + (config.total_bays + 1) * 5 + station * 5 + transverse
+            node_id = 1 + config.mesh_station_count * 5 + station * 5 + transverse
             nodal_mass = (
                 config.cellular_deck_and_attachment_mass_kg_m2
                 * x_tributary
@@ -455,6 +494,68 @@ def solve_modal(config: ModelConfig) -> Dict[str, object]:
     ops.numberer("RCM")
     ops.system("BandGeneral")
 
+    steel_nodal_mass = {node_id: 0.0 for node_id, _, _, _ in nodes}
+    for element_id, i_node, j_node, kind in beams:
+        element_mass = (
+            config.steel_density_kg_m3
+            * section_by_kind[kind].area_m2
+            * beam_lengths[element_id]
+        )
+        steel_nodal_mass[i_node] += element_mass / 2.0
+        steel_nodal_mass[j_node] += element_mass / 2.0
+
+    gravity_mass = dict(steel_nodal_mass)
+    for _, n1, n2, n3, n4 in shells:
+        polygon = [node_coordinates[node_id] for node_id in (n1, n2, n3, n4)]
+        area = abs(
+            sum(
+                polygon[index][0] * polygon[(index + 1) % 4][1]
+                - polygon[(index + 1) % 4][0] * polygon[index][1]
+                for index in range(4)
+            )
+        ) / 2.0
+        shell_mass = area * config.deck_thickness_m * config.deck_density_kg_m3
+        for node_id in (n1, n2, n3, n4):
+            gravity_mass[node_id] += shell_mass / 4.0
+    for station in range(config.mesh_station_count):
+        x_tributary = config.bay_length_m / config.mesh_refinement * (
+            0.5 if station in (0, config.mesh_intervals) else 1.0
+        )
+        for transverse, y_tributary in enumerate(y_tributaries):
+            node_id = 1 + config.mesh_station_count * 5 + station * 5 + transverse
+            gravity_mass[node_id] += (
+                config.cellular_deck_and_attachment_mass_kg_m2
+                * x_tributary
+                * y_tributary
+            )
+
+    ops.timeSeries("Linear", 1)
+    ops.pattern("Plain", 1, 1)
+    for node_id, mass in gravity_mass.items():
+        if mass:
+            ops.load(node_id, 0.0, 0.0, -mass * GRAVITY_M_S2, 0.0, 0.0, 0.0)
+    ops.integrator("LoadControl", 1.0)
+    ops.algorithm("Linear")
+    ops.analysis("Static")
+    if ops.analyze(1) != 0:
+        raise RuntimeError("OpenSees failed to converge in the linear dead-load equilibrium step.")
+    ops.reactions()
+    vertical_reaction_n = sum(ops.nodeReaction(node_id, 3) for node_id in support_reaction_nodes)
+    dead_load_n = sum(gravity_mass.values()) * GRAVITY_M_S2
+    equilibrium_relative_error = abs(vertical_reaction_n - dead_load_n) / dead_load_n
+    if equilibrium_relative_error > 1.0e-4:
+        raise RuntimeError(
+            "Vertical support reactions do not balance assembled dead load: "
+            f"relative error={equilibrium_relative_error:.6g}."
+        )
+    max_vertical_deflection_m = max(abs(ops.nodeDisp(node_id, 3)) for node_id, _, _, _ in nodes)
+    span_to_deflection_ratio = (
+        config.span_length_m / max_vertical_deflection_m
+        if max_vertical_deflection_m > 0
+        else None
+    )
+    ops.wipeAnalysis()
+
     eigenvalues = ops.eigen(config.eigenmodes)
     if not eigenvalues or any(value <= 0 or not isfinite(value) for value in eigenvalues):
         raise RuntimeError(f"OpenSees returned non-positive or non-finite eigenvalues: {eigenvalues}")
@@ -466,10 +567,7 @@ def solve_modal(config: ModelConfig) -> Dict[str, object]:
         }
         for mode_number in range(1, len(frequencies) + 1)
     ]
-    steel_mass = sum(
-        config.steel_density_kg_m3 * section_by_kind[kind].area_m2 * beam_lengths[element_id]
-        for element_id, _, _, kind in beams
-    )
+    steel_mass = sum(steel_nodal_mass.values())
     deck_mass = (
         config.total_length_m
         * config.deck_overall_width_m
@@ -495,6 +593,7 @@ def solve_modal(config: ModelConfig) -> Dict[str, object]:
         "beam_elements": beams,
         "shell_elements": shells,
         "rigid_links": rigid_links,
+        "support_spring_count": len(support_reaction_nodes),
         "virtual_sensor_node_ids": virtual_sensor_node_ids(config),
         "frequencies_hz": frequencies,
         "mode_shapes": mode_shapes,
@@ -503,4 +602,9 @@ def solve_modal(config: ModelConfig) -> Dict[str, object]:
         "concrete_deck_mass_kg": deck_mass,
         "cellular_deck_and_attachment_mass_kg": cellular_deck_and_attachment_mass,
         "total_mass_kg": steel_mass + deck_mass + cellular_deck_and_attachment_mass,
+        "dead_load_n": dead_load_n,
+        "vertical_reaction_n": vertical_reaction_n,
+        "equilibrium_relative_error": equilibrium_relative_error,
+        "max_vertical_deflection_m": max_vertical_deflection_m,
+        "span_to_deflection_ratio": span_to_deflection_ratio,
     }

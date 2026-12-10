@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from benchmark.model import ModelConfig, solve_modal, support_node_ids, virtual_sensor_node_ids
+from benchmark.modal import classify_modes
 
 
 def _matplotlib():
@@ -142,6 +143,10 @@ def _style_3d_axis(axis, config, coordinates=None):
 def write_artifacts(result: dict, output: Path) -> None:
     output.mkdir(parents=True, exist_ok=True)
     config = result["config"]
+    mode_classifications = classify_modes(
+        result["mode_shapes"],
+        result["virtual_sensor_node_ids"],
+    )
     with (output / "modal_results.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(("mode", "frequency_hz"))
@@ -174,7 +179,7 @@ def write_artifacts(result: dict, output: Path) -> None:
             "W10x60 area and inertias use ASTM A6 tabulated properties; its torsional J is computed from idealized flange/web rectangles",
             "The 38 mm cellular steel deck is not modeled as a structural shell; steel deck, glycol pipes, and other attachments are represented by a separate 50 kg/m2 equivalent mass",
             "The 64 mm concrete shell centroid is offset 70 mm above the bottom-chord/stringer centerline using rigid beam links; no nonlinear or partial-composite connector behavior is modeled",
-            "Support bases are represented by ideal translation restraints; pier flexibility is not included in this baseline",
+            "Bearings use vertical elastic springs with the configured high baseline stiffness; transverse restraints and one west longitudinal restraint are idealized; pier member flexibility is not included",
         ],
         "task_specified_sections": {
             "top_chord": "HSS 10x6x3/8",
@@ -198,8 +203,11 @@ def write_artifacts(result: dict, output: Path) -> None:
             "deck_youngs_modulus_pa": config.deck_youngs_modulus_pa,
             "deck_density_kg_m3": config.deck_density_kg_m3,
             "deck_thickness_m": config.deck_thickness_m,
+            "deck_modulus_scale": config.deck_modulus_scale,
             "cellular_deck_depth_m": config.cellular_deck_depth_m,
             "cellular_deck_and_attachment_mass_kg_m2": config.cellular_deck_and_attachment_mass_kg_m2,
+            "support_vertical_stiffness_n_m": config.support_vertical_stiffness_n_m,
+            "mesh_refinement": config.mesh_refinement,
             "deck_centroid_elevation_m": config.deck_centroid_elevation_m,
             "elastic_modulus_scale": config.elastic_modulus_scale,
             "eigenmodes": config.eigenmodes,
@@ -213,15 +221,25 @@ def write_artifacts(result: dict, output: Path) -> None:
         },
         "hss_wall_thickness_assumption": "effective wall = 0.93 * nominal wall",
         "node_count": len(result["nodes"]),
+        "support_spring_count": result["support_spring_count"],
         "beam_element_count": len(result["beam_elements"]),
         "shellmitc4_element_count": len(result["shell_elements"]),
         "rigid_offset_link_count": len(result["rigid_links"]),
         "virtual_shape_sample_count": len(result["virtual_sensor_node_ids"]),
         "virtual_shape_sample_note": "38 shell nodes on the two truss lines; illustrative coordinates, not physical sensor locations",
+        "mode_classifications": mode_classifications,
         "steel_mass_kg": result["steel_mass_kg"],
         "concrete_deck_mass_kg": result["concrete_deck_mass_kg"],
         "cellular_deck_and_attachment_mass_kg": result["cellular_deck_and_attachment_mass_kg"],
         "total_mass_kg": result["total_mass_kg"],
+        "gravity_check": {
+            "dead_load_n": result["dead_load_n"],
+            "vertical_support_reaction_n": result["vertical_reaction_n"],
+            "relative_equilibrium_error": result["equilibrium_relative_error"],
+            "max_vertical_deflection_m": result["max_vertical_deflection_m"],
+            "span_to_deflection_ratio": result["span_to_deflection_ratio"],
+            "acceptance_tolerance": 1.0e-4,
+        },
         "frequencies_hz": result["frequencies_hz"],
         "measured_mode_shape_mac": "Not computed: source paper does not provide coordinate-aligned numerical ordinates.",
     }
@@ -275,7 +293,10 @@ def write_artifacts(result: dict, output: Path) -> None:
             for node_id, x, y, z in result["nodes"]
         ]
         _style_3d_axis(axis, config, displayed_nodes)
-        axis.set_title(f"Mode {index + 1}: {frequencies[index]:.2f} Hz")
+        axis.set_title(
+            f"Mode {index + 1}: {frequencies[index]:.2f} Hz\n"
+            f"{mode_classifications[index]['classification']}"
+        )
     fig.colorbar(scalar_map, ax=fig.axes, shrink=0.66, pad=0.03, label="Normalized vertical displacement")
     fig.suptitle("Six-panel 3D mode shapes (deformations scaled for visibility)", y=0.98)
     fig.savefig(output / "mode_shapes_3d.png", dpi=170, bbox_inches="tight")

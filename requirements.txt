@@ -1,3 +1,4 @@
 matplotlib>=3.7
+scipy>=1.10
 # The Windows native wheel imports python312.dll; use CPython 3.12.
 openseespy==3.8.0.0
