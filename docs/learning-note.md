@@ -1,0 +1,5 @@
+# Learning note: modal benchmarking without overstating evidence
+
+Modal correlation is only meaningful when the model and measurements refer to the same physical structure, operating condition, sensor coordinates, and mode ordering. A frequency match by itself is not proof of a correct model: global stiffness and mass changes can compensate, and closely spaced modes can swap order. MAC additionally needs spatially corresponding mode-shape vectors; this project therefore keeps MAC as a tested utility rather than manufacturing a measured comparison from frequency-only data.
+
+For this scaffold, geometry, section properties, deck mass, supports, and the elastic-modulus search bounds are deliberately exposed as assumptions. The next evidence-driven step is to obtain a cited geometry/model source and the actual modal table (and sensor/shape information if available), record environmental conditions, then compare and calibrate only the supported modes. Any resulting fit should be checked against modes or measurements excluded from calibration.
